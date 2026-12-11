@@ -80,10 +80,15 @@
   .map-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--sub); font-size: 18px; }
 
   /* 3. 경로 미리보기 */
-  .prev-head { display: flex; align-items: center; gap: 4px; padding: 8px 10px 8px 4px; background: var(--white); border-bottom: 1px solid var(--line); }
+  .prev-head { display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 4px; background: var(--white); border-bottom: 1px solid var(--line); }
   .prev-head .ft { flex: 1; font-size: 17px; line-height: 1.35; }
-  .prev-head .ft div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tabs-wrap { background: var(--white); padding: 8px 14px; border-bottom: 1px solid var(--line); }
+  .prev-head .ft { min-width: 0; }
+  .pvrow { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; padding: 2px 4px; border: 0; background: none; font: inherit; color: inherit; text-align: left; border-radius: 8px; cursor: pointer; }
+  .pvrow:active { background: #F2F4F6; }
+  .pvrow .dot { display: inline-block; width: 10px; height: 10px; flex: none; }
+  .pvrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pvrow .chg { flex: none; font-size: 14px; font-weight: 600; color: var(--sub); }
+  .tabs-wrap { background: var(--white); padding: 4px 14px; border-bottom: 1px solid var(--line); }
   .choose { flex: 1; overflow-y: auto; padding: 14px 16px 24px; }
   .choose-title { font-size: 18px; font-weight: 800; color: var(--sub); margin: 2px 2px 10px; }
   .rbig { display: block; width: 100%; text-align: left; background: var(--white); border: 2px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; }
@@ -94,6 +99,27 @@
   .rbig .t small { font-size: 18px; color: var(--sub); font-weight: 600; margin-left: 8px; letter-spacing: 0; }
   .rbig .info { font-size: 16px; color: var(--sub); margin-top: 6px; }
   .rbig .go { display: block; text-align: right; color: var(--green-d); font-size: 18px; font-weight: 800; margin-top: 8px; }
+  /* 지역 간 이동 */
+  .inter { flex: 1; overflow-y: auto; padding: 14px 16px 28px; }
+  .inter-head { font-size: 24px; font-weight: 800; }
+  .inter-sub { font-size: 17px; color: var(--sub); margin: 4px 0 12px; line-height: 1.45; }
+  .kinds { display: flex; gap: 8px; }
+  .kind { flex: 1; min-height: 58px; border: 2px solid var(--line); border-radius: 14px; background: var(--white); font-size: 20px; font-weight: 800; color: var(--ink); }
+  .kind.on { border: 3px solid var(--green); background: #E8F9EF; color: var(--green-d); }
+  .leg { background: var(--white); border: 2px solid var(--line); border-radius: 16px; padding: 14px; margin-top: 10px; }
+  .leg.ride { border-color: #1F5FCC; background: #F3F7FF; }
+  .leg h3 { font-size: 19px; margin: 0 0 4px; line-height: 1.4; }
+  .leg p { font-size: 16px; color: var(--sub); margin: 2px 0 0; line-height: 1.45; }
+  .hubs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+  .hub { min-height: 44px; padding: 6px 12px; border-radius: 22px; border: 2px solid var(--line); background: var(--white); font-size: 16px; font-weight: 700; color: var(--ink); }
+  .hub.on { border-color: var(--green); color: var(--green-d); background: #E8F9EF; }
+  .leg .btn-main { margin-top: 10px; min-height: 54px; font-size: 19px; }
+  .book { display: flex; align-items: center; justify-content: center; min-height: 50px; margin-top: 8px; border-radius: 14px; border: 2px solid #1F5FCC; color: #1F5FCC; background: var(--white); font-size: 17px; font-weight: 800; text-decoration: none; }
+  .plan { margin: 6px 18px 4px; background: #EEF4FF; border-radius: 16px; padding: 12px 14px; }
+  .plan-t { display: flex; align-items: center; font-size: 18px; font-weight: 800; }
+  .plan-x { margin-left: auto; min-height: 36px; padding: 4px 10px; font-size: 15px; color: var(--sub); background: none; border: 0; }
+  .plan-line { font-size: 16px; color: var(--sub); margin: 2px 0 8px; line-height: 1.45; }
+  .plan-go { display: block; width: 100%; text-align: left; margin-top: 6px; min-height: 46px; font-size: 17px; }
   .detail { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .prev-map { position: relative; height: 21vh; min-height: 140px; flex: none; }
   #preview .tab { min-height: 44px; }
@@ -214,6 +240,13 @@
     <button class="swap" id="swapBtn" type="button" aria-label="출발지와 도착지 바꾸기">⇅</button>
   </div>
   <div class="msg" id="homeMsg" style="margin:4px 18px"></div>
+  <div class="plan" id="planCard" hidden>
+    <div class="plan-t">🚄 여행 계획 <button class="plan-x" id="planClear" type="button" aria-label="여행 계획 지우기">지우기</button></div>
+    <div class="plan-line" id="planLine"></div>
+    <button class="chip plan-go" id="planLeg1" type="button"></button>
+    <button class="chip plan-go" id="planLeg3" type="button"></button>
+    <button class="chip plan-go" id="planAll" type="button">전체 계획 다시 보기</button>
+  </div>
   <div class="sec-title" id="recentTitle">최근 간 곳</div>
   <div class="list" id="recentList"></div>
   <p class="empty-note" id="recentEmpty">다녀온 곳이 여기에 모여요.</p>
@@ -246,8 +279,10 @@
   <div class="safe-top" style="background:var(--white)"></div>
   <div class="prev-head">
     <button class="iconbtn" id="prevBack" type="button" aria-label="뒤로">←</button>
-    <div class="ft"><div><span class="dot from" style="display:inline-block;width:10px;height:10px;margin-right:6px"></span><span id="pvFrom"></span></div>
-      <div style="font-weight:800"><span class="dot to" style="display:inline-block;width:10px;height:10px;margin-right:6px"></span><span id="pvTo"></span></div></div>
+    <div class="ft">
+      <button class="pvrow" id="pvFromRow" type="button" aria-label="출발지 바꾸기"><span class="dot from"></span><span class="nm" id="pvFrom"></span><span class="chg">바꾸기</span></button>
+      <button class="pvrow" id="pvToRow" type="button" aria-label="도착지 바꾸기" style="font-weight:800"><span class="dot to"></span><span class="nm" id="pvTo"></span><span class="chg">바꾸기</span></button>
+    </div>
   </div>
   <div class="tabs-wrap">
     <div class="tabs" role="tablist" style="margin:0">
@@ -260,6 +295,17 @@
   <div class="choose" id="pvChoose" hidden>
     <div class="choose-title">경로를 골라 주세요</div>
     <div id="pvRoutes"></div>
+  </div>
+  <!-- 지역 간 이동(40km 넘게 먼 곳): 기차·고속버스 3단계 계획 -->
+  <div class="inter" id="pvInter" hidden>
+    <div class="inter-head" id="itHead"></div>
+    <p class="inter-sub">버스·지하철만으로는 가기 어려워요. 기차나 고속버스를 타야 해요.</p>
+    <div class="kinds">
+      <button class="kind" id="kindTrain" type="button">🚆 기차</button>
+      <button class="kind" id="kindBus" type="button">🚌 고속·시외버스</button>
+    </div>
+    <div class="msg" id="itMsg"></div>
+    <div id="itPlan"></div>
   </div>
   <!-- A안 2단계: 지도 + 서머리 -->
   <div class="detail" id="pvDetail" hidden>
@@ -474,6 +520,7 @@ function renderHome() {
   $("recentTitle").textContent = API_BASE ? "최근 간 곳" : "연습용 장소";
   $("recentList").hidden = !recent.length;
   $("recentEmpty").hidden = !!recent.length;
+  renderPlan();
 }
 function itemEl(icon, name, sub, onclick) {
   const b = document.createElement("button");
@@ -505,8 +552,9 @@ $("toField").onclick = () => openPicker("to");
 $("swapBtn").onclick = () => { [origin, dest] = [dest, origin]; renderHome(); if (origin && dest) goPreview(); };
 
 /* ===== 2. 장소 고르기 (검색바 + 핀 지도) ===== */
-async function openPicker(which) {
-  pickFor = which; pickSel = null; pickMoved = false;
+let pickFromPreview = false;   // 미리보기 위 출발·도착 줄에서 열었으면 [←]로 미리보기에 돌아가요
+async function openPicker(which, fromPreview) {
+  pickFor = which; pickSel = null; pickMoved = false; pickFromPreview = !!fromPreview;
   $("pickInput").value = ""; $("pickInput").placeholder = which === "from" ? "출발지 검색" : "도착지 검색";
   $("pickOk").textContent = which === "from" ? "출발지로 설정" : "도착지로 설정";
   $("pickList").hidden = true; $("pickCard").hidden = true;
@@ -574,7 +622,7 @@ function runSuggest() {
 }
 $("pickInput").addEventListener("input", runSuggest);
 $("pickInput").addEventListener("keydown", e => { if (e.key === "Enter") { const first = $("pickList").querySelector(".item"); if (first) first.click(); } });
-$("pickBack").onclick = () => { show("home"); };
+$("pickBack").onclick = () => { show(pickFromPreview ? "preview" : "home"); };
 $("pickHere").onclick = async () => {
   if (pickFor === "from") { origin = HERE; show("home"); renderHome(); if (dest) goPreview(); return; }
   try {
@@ -633,9 +681,11 @@ $("soundBtn").onclick = toggleSound;
 // 미리보기: 출발·도착 좌표를 정한 뒤, 고른 탭(도보/대중교통)의 경로를 받아 보여 줘요.
 async function goPreview(fixed, ri) {
   if (!origin || !dest) return false;
+  const my = ++routeSeq;   // 출발·도착을 또 바꾸면 이전 요청 결과는 버려요
   show("preview");
   $("pvFrom").textContent = placeLabel(origin); $("pvTo").textContent = placeLabel(dest);
   drawSound();
+  clearPreview(API_BASE ? "길을 찾는 중이에요…" : "");   // 이전 경로가 남아 [안내 시작]이 눌리지 않게 바로 지워요
   try {
     let from, to;
     if (!API_BASE) { from = { name: placeLabel(origin) }; to = dest.steps ? dest : SAMPLE_PLACES[0]; }
@@ -643,15 +693,21 @@ async function goPreview(fixed, ri) {
       from = fixed ? fixed.from : await resolvePlace(origin);
       to = fixed ? fixed.to : await resolvePlace(dest);
     }
+    if (my !== routeSeq) return false;
     cur = { from, to, steps: [], i: 0, bearing: null, path: [], minutes: null, meters: null, mode: planMode, routes: null, ri: 0 };
-  } catch (e) { clearPreview(e.message); return false; }
+  } catch (e) { if (my === routeSeq) clearPreview(e.message); return false; }
+  // 40km 넘게 먼 곳이면 도시 안 길찾기 대신 '지역 간 이동' 계획(기차·고속버스)을 보여 줘요.
+  if (API_BASE && geoDist(Number(cur.from.x), Number(cur.from.y), Number(cur.to.x), Number(cur.to.y)) > FAR_M) { showInter(my); return true; }
   return loadRoute(ri || 0, ri != null);   // 새로고침 복귀(ri 있음)면 고르기 단계를 건너뛰어요
 }
+$("pvFromRow").onclick = () => openPicker("from", true);
+$("pvToRow").onclick = () => openPicker("to", true);
 function clearPreview(msg) {
   stopPvArr();
   $("pvTime").textContent = "-"; $("pvArrive").textContent = ""; $("pvDist").textContent = ""; $("pvSteps").innerHTML = "";
   $("pvHint").hidden = true; $("pvMsg").textContent = msg || "";
   $("pvChoose").hidden = true; $("pvDetail").hidden = true; $("pvActions").hidden = true;
+  $("pvInter").hidden = true; document.querySelector("#preview .tabs-wrap").hidden = false;
   $("startBtn").disabled = true;
 }
 function showChoose() { stopPvArr(); $("pvMsg").textContent = ""; $("pvChoose").hidden = false; $("pvDetail").hidden = true; $("pvActions").hidden = true; renderChoose(); }
@@ -747,6 +803,120 @@ function pickRoute(ri) {
   useRoute(cur.routes[ri]);
 }
 $("pvOther").onclick = () => showChoose();
+
+/* ===== 지역 간 이동 (예: 대전 → 서울) =====
+   카카오 대중교통 길찾기는 도시 안 버스·지하철만 줘요. 그래서 먼 곳은 3단계로 나눠 안내해요.
+   ① 출발지 → 근처 기차역/터미널(도시 안 길안내) ② 기차·고속버스 타기(표·시간은 예매 앱) ③ 내린 곳 → 도착지(도시 안 길안내)
+   계획은 휴대폰에 48시간 기억해서, 첫 화면 '여행 계획' 카드로 ③구간을 나중에 바로 찾을 수 있어요. */
+const FAR_M = 40000, PLAN_MS = 48 * 3600 * 1000;
+const KIND = { train: { label: "기차", hub: "기차역", icon: "🚆" }, bus: { label: "고속·시외버스", hub: "터미널", icon: "🚌" } };
+const BOOK = {
+  train: [["🎫 코레일 (기차표·시간표)", "https://www.letskorail.com/"]],
+  bus: [["🎫 고속버스 (표·시간표)", "https://www.kobus.co.kr/"], ["🎫 시외버스 (표·시간표)", "https://txbus.t-money.co.kr/"]],
+};
+let inter = null;   // { kind, deps, arrs, dep, arr, seq }
+const samePt = (a, b) => a && b && Math.abs(a.x - b.x) < 1e-4 && Math.abs(a.y - b.y) < 1e-4;
+const hubPlace = h => ({ name: h.name, address: h.address || "", x: Number(h.x), y: Number(h.y) });
+function loadPlan() { const p = load("plan", null); return p && Date.now() - p.at < PLAN_MS ? p : null; }
+
+function showInter(seq) {
+  stopPvArr();
+  $("pvMsg").textContent = ""; $("pvChoose").hidden = true; $("pvDetail").hidden = true; $("pvActions").hidden = true;
+  document.querySelector("#preview .tabs-wrap").hidden = true;   // 도보/대중교통 탭은 여기선 쓸모가 없어요
+  $("pvInter").hidden = false;
+  $("itHead").textContent = `🚄 먼 곳이에요 · 약 ${Math.round(geoDist(+cur.from.x, +cur.from.y, +cur.to.x, +cur.to.y) / 1000)}km`;
+  $("itMsg").textContent = ""; $("itPlan").innerHTML = "";
+  inter = { seq, kind: null };
+  const p = loadPlan();   // 같은 여행 계획이 있으면 고른 것 그대로
+  if (p && samePt(p.from, cur.from) && samePt(p.to, cur.to)) { inter.saved = p; chooseKind(p.kind); }
+  else { $("kindTrain").classList.remove("on"); $("kindBus").classList.remove("on"); }
+}
+async function chooseKind(kind) {
+  if (!inter) return;
+  const seq = inter.seq;
+  inter.kind = kind;
+  $("kindTrain").classList.toggle("on", kind === "train"); $("kindBus").classList.toggle("on", kind === "bus");
+  $("itPlan").innerHTML = ""; $("itMsg").textContent = `가까운 ${KIND[kind].hub}을 찾는 중이에요…`;
+  let deps = [], arrs = [];
+  try {
+    [deps, arrs] = await Promise.all([
+      api("/hubs", { x: cur.from.x, y: cur.from.y, kind }).then(d => d.hubs || []),
+      api("/hubs", { x: cur.to.x, y: cur.to.y, kind }).then(d => d.hubs || []),
+    ]);
+  } catch (e) {
+    if (inter && inter.seq === seq && inter.kind === kind) $("itMsg").textContent = e.message;
+    return;
+  }
+  if (!inter || inter.seq !== seq || inter.kind !== kind || seq !== routeSeq) return;   // 그사이 다른 걸 눌렀으면 버려요
+  const other = kind === "train" ? "고속·시외버스" : "기차";
+  if (!deps.length || !arrs.length) {
+    $("itMsg").textContent = `${!deps.length ? "출발지" : "도착지"} 근처(20km 안)에서 ${KIND[kind].hub}을 찾지 못했어요. ${other}도 눌러 보세요.`;
+    return;
+  }
+  $("itMsg").textContent = "";
+  const s = inter.saved && inter.saved.kind === kind ? inter.saved : null;
+  inter.deps = deps; inter.arrs = arrs;
+  inter.dep = (s && deps.find(h => h.name === s.dep.name)) || deps[0];
+  inter.arr = (s && arrs.find(h => h.name === s.arr.name)) || arrs[0];
+  renderInter();
+}
+function renderInter() {
+  const k = KIND[inter.kind], box = $("itPlan");
+  box.innerHTML = "";
+  const leg = (cls, title, sub) => {
+    const d = document.createElement("div"); d.className = "leg " + cls;
+    d.innerHTML = "<h3></h3><p></p>"; d.querySelector("h3").textContent = title; d.querySelector("p").textContent = sub;
+    box.appendChild(d); return d;
+  };
+  const hubChips = (d, list, sel, onPick) => {
+    if (list.length < 2) return;
+    const w = document.createElement("div"); w.className = "hubs";
+    list.slice(0, 3).forEach(h => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "hub" + (h === sel ? " on" : "");
+      b.textContent = `${h.name}${h.distance != null ? " · " + distText(h.distance) : ""}`;
+      b.onclick = () => { onPick(h); renderInter(); };
+      w.appendChild(b);
+    });
+    d.appendChild(w);
+  };
+  const goBtn = (d, text, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn-main"; b.textContent = text; b.onclick = fn; d.appendChild(b); };
+  const fromName = placeLabel(origin) || cur.from.name, toName = cur.to.name;
+  // ①
+  const depNear = geoDist(+cur.from.x, +cur.from.y, +inter.dep.x, +inter.dep.y) < 300;
+  const l1 = leg("", `① ${inter.dep.name}까지 가기`, depNear ? "지금 계신 곳이 바로 여기예요." : `${fromName}에서 ${inter.dep.name}까지 걷거나 버스·지하철로 가요.`);
+  hubChips(l1, inter.deps, inter.dep, h => { inter.dep = h; });
+  if (!depNear) goBtn(l1, `${inter.dep.name}까지 길 안내 ›`, () => runLeg(1));
+  // ②
+  const l2 = leg("ride", `② ${k.icon} ${k.label} 타기`, `${inter.dep.name} → ${inter.arr.name}. 표와 출발 시간은 아래에서 확인하고 예매하세요.`);
+  BOOK[inter.kind].forEach(([t, href]) => { const a = document.createElement("a"); a.className = "book"; a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = t; l2.appendChild(a); });
+  // ③
+  const arrNear = geoDist(+cur.to.x, +cur.to.y, +inter.arr.x, +inter.arr.y) < 300;
+  const l3 = leg("", `③ ${inter.arr.name}에서 내려 ${toName}까지`, arrNear ? "내리면 바로 도착이에요." : "내린 뒤 걷거나 버스·지하철로 가요. 첫 화면 '여행 계획'에서 나중에 다시 찾을 수 있어요.");
+  hubChips(l3, inter.arrs, inter.arr, h => { inter.arr = h; });
+  if (!arrNear) goBtn(l3, `${inter.arr.name}에서 길 안내 ›`, () => runLeg(3));
+  save("plan", { from: cur.from, to: cur.to, fromHere: !!(origin && origin.here), kind: inter.kind, dep: hubPlace(inter.dep), arr: hubPlace(inter.arr), at: Date.now() });
+}
+$("kindTrain").onclick = () => chooseKind("train");
+$("kindBus").onclick = () => chooseKind("bus");
+// 한 구간만 도시 안 길찾기로 안내해요(출발·도착을 그 구간으로 바꿔요).
+function runLeg(n, plan) {
+  const p = plan || loadPlan(); if (!p) return;
+  if (n === 1) { origin = p.fromHere ? HERE : p.from; dest = p.dep; }
+  else { origin = p.arr; dest = p.to; }
+  inter = null; renderHome(); goPreview();
+}
+function renderPlan() {
+  const p = API_BASE ? loadPlan() : null;
+  $("planCard").hidden = !p; if (!p) return;
+  const k = KIND[p.kind] || KIND.train;
+  $("planLine").textContent = `${p.fromHere ? "현재 위치" : p.from.name} → ${p.dep.name} ${k.icon} ${p.arr.name} → ${p.to.name}`;
+  $("planLeg1").textContent = `① ${p.dep.name}까지 길 안내`;
+  $("planLeg3").textContent = `③ ${p.arr.name}에서 ${p.to.name}까지 길 안내`;
+}
+$("planLeg1").onclick = () => runLeg(1);
+$("planLeg3").onclick = () => runLeg(3);
+$("planAll").onclick = () => { const p = loadPlan(); if (!p) return; origin = p.fromHere ? HERE : p.from; dest = p.to; renderHome(); goPreview(); };
+$("planClear").onclick = () => { try { localStorage.removeItem("plan"); } catch (e) {} renderPlan(); };
 $("tabWalk").onclick = () => { if (planMode === "walk") return; planMode = "walk"; save("mode", planMode); loadRoute(0); };
 $("tabTransit").onclick = () => { if (planMode === "transit") return; planMode = "transit"; save("mode", planMode); loadRoute(0); };
 async function drawPreviewMap() {
@@ -797,6 +967,7 @@ function drawRoute(m) {
 $("prevBack").onclick = () => {
   // 자세히 화면에서 뒤로 → 경로 고르기로. 고르기(또는 도보)에서 뒤로 → 첫 화면으로.
   if (!$("pvDetail").hidden && cur.mode === "transit" && cur.routes && cur.routes.length > 1) { showChoose(); return; }
+  routeSeq++; stopPvArr();   // 아직 오는 중인 경로 결과는 버려요(늦게 와도 화면·진행 기억이 안 바뀜)
   clearTrip(); show("home"); renderHome();
 };
 $("startBtn").onclick = () => { startCompass(); startGuide(false); };  // 누른 순간이라 아이폰 나침반 허락 창을 띄울 수 있어요
