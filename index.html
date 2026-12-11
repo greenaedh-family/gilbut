@@ -107,7 +107,25 @@
   .sum-sub { font-size: 17px; color: var(--sub); margin-top: 2px; }
   .sum .arrive-at { font-size: 21px; font-weight: 800; color: var(--ink); }
   .sum .other { margin-left: auto; min-height: 40px; padding: 6px 12px; font-size: 16px; }
-  .arr { display: block; font-size: 16px; font-weight: 800; color: #1F5FCC; margin-top: 2px; }
+  .arr { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800; color: #1F5FCC; margin-top: 2px; }
+  .arr[hidden] { display: none; }
+  .arr-t { flex: 0 1 auto; }
+  /* 도착 정보 새로고침 링: 30초 동안 차오르면 자동 새로고침, 누르면 바로 */
+  .ring { flex: none; width: 44px; height: 44px; position: relative; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #1F5FCC; }
+  .ring svg { position: absolute; left: 7px; top: 7px; width: 30px; height: 30px; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 3; }
+  .ring .bg { stroke: rgba(31,95,204,.18); }
+  .ring .fg { stroke: currentColor; stroke-dasharray: 56.55; stroke-dashoffset: 56.55; stroke-linecap: round; }
+  .ring.run .fg { animation: ringFill 30s linear forwards; }
+  .ring.loading svg { animation: ringSpin .8s linear infinite; }
+  .ring.loading .fg { stroke-dashoffset: 40; }
+  .ring b { font-size: 15px; font-weight: 900; line-height: 1; }
+  .ring.light { color: #fff; }
+  .ring.light .bg { stroke: rgba(255,255,255,.3); }
+  @keyframes ringFill { to { stroke-dashoffset: 0; } }
+  @keyframes ringSpin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+  #bnArr { display: flex; align-items: center; gap: 6px; }
+  #bnArr[hidden] { display: none; }
   .sum { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .sum .mode { font-size: 16px; font-weight: 800; color: var(--green-d); background: var(--green-bg); border-radius: 8px; padding: 3px 8px; }
   .sum b { font-size: 34px; font-weight: 800; letter-spacing: -0.5px; }
@@ -630,12 +648,13 @@ async function goPreview(fixed, ri) {
   return loadRoute(ri || 0, ri != null);   // 새로고침 복귀(ri 있음)면 고르기 단계를 건너뛰어요
 }
 function clearPreview(msg) {
+  stopPvArr();
   $("pvTime").textContent = "-"; $("pvArrive").textContent = ""; $("pvDist").textContent = ""; $("pvSteps").innerHTML = "";
   $("pvHint").hidden = true; $("pvMsg").textContent = msg || "";
   $("pvChoose").hidden = true; $("pvDetail").hidden = true; $("pvActions").hidden = true;
   $("startBtn").disabled = true;
 }
-function showChoose() { $("pvMsg").textContent = ""; $("pvChoose").hidden = false; $("pvDetail").hidden = true; $("pvActions").hidden = true; renderChoose(); }
+function showChoose() { stopPvArr(); $("pvMsg").textContent = ""; $("pvChoose").hidden = false; $("pvDetail").hidden = true; $("pvActions").hidden = true; renderChoose(); }
 function showDetail() { $("pvMsg").textContent = ""; $("pvChoose").hidden = true; $("pvDetail").hidden = false; $("pvActions").hidden = false; }
 async function loadRoute(ri, direct) {
   const my = ++routeSeq;
@@ -693,8 +712,7 @@ function useRoute(data) {
       firstRide = false;
       const arr = document.createElement("span"); arr.className = "arr"; arr.hidden = true;
       li.querySelector("div").appendChild(arr);
-      const seq = routeSeq;
-      getArrival(s).then(t => { if (t && seq === routeSeq) { arr.textContent = "🕒 " + t; arr.hidden = false; } });
+      startPvArr(s, arr);
     }
     $("pvSteps").appendChild(li);
   });
@@ -790,6 +808,7 @@ function startGuide(restored) {
   show("guide");
   drawStep();
   if (API_BASE) startTracking();
+  stopPvArr();
   if (API_BASE && cur.mode === "transit") startArrival();
   drawGuideMap();
   $("compassBtn").hidden = compassOn;
@@ -809,7 +828,7 @@ function drawStep() {
   $("compass").textContent = ARROWS[s.turn] || "↑"; clearRot($("compass"));
   $("banner").className = "banner" + (isRide(s) ? " ride" : "");
   alightWarned = false;
-  if (arrTimer) refreshArrival();
+  if (arrTimer) startArrival();
   $("prevStep").style.opacity = cur.i === 0 ? .35 : 1;
   drawRemain(null);
   drawStepOnMap();
@@ -847,18 +866,47 @@ async function getArrival(s) {
     return d.text || "도착 정보가 아직 없어요";
   } catch (e) { return ""; }
 }
+// 새로고침 링 만들기 (light: 파란 배너 위 흰색)
+function arrUI(box, light) {
+  box.innerHTML = `<span class="arr-t"></span><button type="button" class="ring${light ? " light" : ""}" aria-label="도착 정보 새로고침"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9"/><circle class="fg" cx="12" cy="12" r="9"/></svg><b aria-hidden="true">↻</b></button>`;
+  return { t: box.querySelector(".arr-t"), r: box.querySelector(".ring") };
+}
+function ringLoad(r) { r.classList.remove("run"); r.classList.add("loading"); }
+function ringRun(r) { r.classList.remove("loading", "run"); void r.offsetWidth; r.classList.add("run"); }  // 다시 0부터 차오르게
+
+// 미리보기: 첫 번째 탈 차량의 도착 정보를 30초마다 (자세히 화면이 보이는 동안만)
+let pvArrTimer = null;
+function stopPvArr() { clearInterval(pvArrTimer); pvArrTimer = null; }
+function startPvArr(s, box) {
+  stopPvArr();
+  const ui = arrUI(box, false), seq = routeSeq;
+  const run = async () => {
+    if (seq !== routeSeq || $("pvDetail").hidden || !$("preview").classList.contains("on")) { stopPvArr(); return; }
+    ringLoad(ui.r);
+    const t = await getArrival(s);
+    if (seq !== routeSeq) return;
+    if (!t) { box.hidden = true; stopPvArr(); return; }
+    ui.t.textContent = "🕒 " + t; box.hidden = false; ringRun(ui.r);
+  };
+  ui.r.onclick = () => { clearInterval(pvArrTimer); run(); pvArrTimer = setInterval(run, 30000); };
+  run(); pvArrTimer = setInterval(run, 30000);
+}
+
 // 안내 중: 지금 타는 중이거나 다음에 탈 버스·지하철이 있으면 30초마다 새로 받아요. (타고 가는 중에는 숨겨요)
-let arrTimer = null;
+let arrTimer = null, gArr = null;
 async function refreshArrival() {
   const el = $("bnArr");
+  if (!gArr) { gArr = arrUI(el, true); gArr.r.onclick = () => startArrival(); }
   const s = cur.steps[cur.i], n = cur.steps[cur.i + 1];
   const t = isRide(s) ? s : isRide(n) ? n : null;
   const riding = t === s && lastPos && geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) > 150;
   if (!t || riding || !$("guide").classList.contains("on")) { el.hidden = true; return; }
+  ringLoad(gArr.r);
   const k = cur.i, txt = await getArrival(t);
   if (k !== cur.i) return;
-  el.textContent = txt ? `🕒 ${t.mode === "bus" ? "" : t.line + " "}${txt}` : "";
+  gArr.t.textContent = txt ? `🕒 ${t.mode === "bus" ? "" : t.line + " "}${txt}` : "";
   el.hidden = !txt;
+  if (txt) ringRun(gArr.r);
 }
 function startArrival() { clearInterval(arrTimer); refreshArrival(); arrTimer = setInterval(refreshArrival, 30000); }
 function stopArrival() { clearInterval(arrTimer); arrTimer = null; $("bnArr").hidden = true; }
