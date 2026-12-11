@@ -95,7 +95,7 @@
   .rbig .info { font-size: 16px; color: var(--sub); margin-top: 6px; }
   .rbig .go { display: block; text-align: right; color: var(--green-d); font-size: 18px; font-weight: 800; margin-top: 8px; }
   .detail { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  .prev-map { position: relative; height: 23vh; min-height: 150px; flex: none; }
+  .prev-map { position: relative; height: 21vh; min-height: 140px; flex: none; }
   #preview .tab { min-height: 44px; }
   #preview .steps li { padding: 7px 0; }
   .map-hint { position: absolute; inset: 0; z-index: 4; background: rgba(20,22,26,.55); color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 20px; font-weight: 800; line-height: 1.4; pointer-events: none; transition: opacity .35s; }
@@ -1042,7 +1042,10 @@ function openStartModal() {
   const s = cur.steps[0];
   $("firstStep").textContent = "첫 안내: " + s.text + " · " + s.landmark;
   clearRot($("dirArrow")); $("dirArrow").className = "dir";
-  $("dirText").textContent = cur.bearing == null ? "첫 안내를 보고 출발하세요" : (compassOn ? "방향을 찾는 중…" : "나침반을 쓸 수 없어요. 첫 안내를 보고 출발하세요");
+  $("dirText").textContent = cur.bearing == null ? "첫 안내를 보고 출발하세요"
+    : compassOn ? "방향을 찾는 중…"
+    : compassAsking ? "나침반 사용을 허락해 주세요"      // 아이폰 허락 창이 떠 있는 동안
+    : "나침반을 쓸 수 없어요. 첫 안내를 보고 출발하세요";
   drawDir();
 }
 function drawDir() {
@@ -1064,16 +1067,25 @@ function onOrient(e) {
   heading = (h + ((screen.orientation && screen.orientation.angle) || 0) + 360) % 360;
   drawDir(); drawHeading(); liveGuide();
 }
+let compassAsking = false;
 async function startCompass() {
   try {
     if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-      if (await DeviceOrientationEvent.requestPermission() !== "granted") throw new Error();
+      compassAsking = true;
+      const answer = await DeviceOrientationEvent.requestPermission();
+      compassAsking = false;
+      if (answer !== "granted") throw new Error();
     }
-  } catch (e) { toast("나침반을 쓸 수 없어요. 화살표 대신 안내 문장을 보고 가세요."); return; }
+  } catch (e) {
+    compassAsking = false;
+    if (modalOpen && cur.bearing != null) $("dirText").textContent = "나침반을 쓸 수 없어요. 첫 안내를 보고 출발하세요";
+    toast("나침반을 쓸 수 없어요. 화살표 대신 안내 문장을 보고 가세요."); return;
+  }
   if (!compassOn) {
     window.addEventListener("ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation", onOrient);
     compassOn = true;
   }
+  if (modalOpen && heading == null && cur.bearing != null) $("dirText").textContent = "방향을 찾는 중…";
   $("compassBtn").hidden = true;
   setTimeout(() => { if (heading == null && modalOpen) $("dirText").textContent = "이 휴대폰은 나침반이 안 돼요. 첫 안내를 보고 출발하세요"; }, 3000);
 }
@@ -1107,6 +1119,7 @@ function saveTrip(screen) {
 }
 function clearTrip() { try { sessionStorage.removeItem("trip"); } catch (e) {} }
 async function restoreTrip() {
+  if (!API_BASE) return;   // 연습 모드는 진짜 안내 기억을 이어받지 않아요
   let t = null;
   try { t = JSON.parse(sessionStorage.getItem("trip") || "null"); } catch (e) {}
   if (!t || !t.from || !t.to || Date.now() - t.at > 6 * 3600 * 1000) return;
