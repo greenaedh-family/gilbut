@@ -87,6 +87,22 @@
   }
   .toast.on { opacity: 1; }
   .done-ico { font-size: 110px; text-align: center; }
+
+  /* 지도 보기 */
+  .guide-map #speakBtn { display: none; }
+  .mapwrap { position: relative; height: 40vh; min-height: 250px; border-radius: 18px; overflow: hidden; border: 3px solid var(--blue); background: #e9eef5; }
+  #map { position: absolute; inset: 0; }
+  .mapmsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; font-size: 21px; color: var(--sub); }
+  .meBtn { position: absolute; right: 10px; bottom: 10px; z-index: 3; background: #fff; color: var(--blue); border: 3px solid var(--blue); min-height: 54px; padding: 8px 14px; font-size: 19px; font-weight: 800; border-radius: 14px; }
+  .me { position: relative; width: 34px; height: 34px; }
+  .me i { position: absolute; inset: 5px; border-radius: 50%; background: #2a5bb5; border: 4px solid #fff; box-shadow: 0 0 0 3px rgba(42,91,181,.35); }
+  .me b { position: absolute; left: 50%; top: -14px; margin-left: -9px; width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 16px solid #2a5bb5; }
+  .me.nohead b { display: none; }
+  .tag { background: var(--yellow); color: #111; font-size: 19px; font-weight: 800; padding: 6px 10px; border-radius: 12px; border: 2px solid #111; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  .tag.dest { background: var(--blue); color: #fff; border-color: #fff; }
+  .guide-map .arrowbox { display: none; }
+  .guide-map .act { font-size: 30px; }
+  .guide-map .mark { font-size: 21px; padding: 10px 12px; }
   @media (prefers-reduced-motion: reduce) { .arrow, .progress i { transition: none; } }
 </style>
 </head>
@@ -158,6 +174,16 @@
   <div class="top"><span id="destName"></span><span id="stepNo"></span></div>
   <div class="progress"><i id="bar"></i></div>
 
+  <div class="seg" id="viewSeg">
+    <button id="viewText" type="button">📝 글자로</button>
+    <button id="viewMap" type="button">🗺️ 지도로</button>
+  </div>
+  <div class="mapwrap" id="mapWrap" hidden>
+    <div class="mapmsg" id="mapMsg">지도를 불러오는 중…</div>
+    <div id="map"></div>
+    <button class="meBtn" id="meBtn" type="button">📍 내 위치</button>
+  </div>
+
   <div class="arrowbox"><div class="arrow" id="arrow" aria-hidden="true">↑</div></div>
   <p class="act" id="act"></p>
   <div class="mark" id="mark"></div>
@@ -228,7 +254,7 @@ function show(id) {
 }
 function toast(t) {
   const el = $("toast"); el.textContent = t; el.classList.add("on");
-  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2800);
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), Math.max(2800, t.length * 90));
 }
 function load(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -363,7 +389,7 @@ async function find() {
     $("results").appendChild(label);
     places.forEach(p => {
       const hint = [distText(p.distance), p.address || p.hint].filter(Boolean).join(" · ");
-      $("results").appendChild(placeButton(p.icon || "📍", p.name, hint, () => prepare(p)));
+      $("results").appendChild(placeButton(p.icon || (p.category === "주소" ? "🏠" : "📍"), p.name, hint, () => prepare(p)));
     });
   } catch (e) {
     $("msg").textContent = e.message;
@@ -378,8 +404,11 @@ $("q").addEventListener("keydown", e => { if (e.key === "Enter") find(); });
    휴대폰에 따라 '최종 결과' 신호가 안 올 때가 있어서, 들리는 대로 바로 적고 끝나면 검색해요. */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
+const KEYBOARD_TIP = "자판의 🎤(음성 입력) 버튼으로 말해도 돼요.";
+const IN_APP = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
 $("micBtn").onclick = () => {
-  if (!SR) { toast("이 휴대폰에서는 말로 찾기가 안 돼요. 글자로 적어 주세요."); return; }
+  if (IN_APP) { toast("카카오톡 안에서는 말로 찾기가 안 될 수 있어요. 오른쪽 위 ⋮ → '다른 브라우저로 열기'를 눌러 주세요. " + KEYBOARD_TIP); return; }
+  if (!SR) { toast("이 휴대폰 브라우저는 말로 찾기를 지원하지 않아요. " + KEYBOARD_TIP); $("q").focus(); return; }
   if (rec) { rec.stop(); return; }
   let heard = "";
   rec = new SR();
@@ -392,7 +421,7 @@ $("micBtn").onclick = () => {
     const why = { "not-allowed": "마이크 사용을 허락해 주세요.", "service-not-allowed": "마이크 사용을 허락해 주세요.",
       "no-speech": "말씀이 안 들렸어요. 다시 눌러 주세요.", "network": "인터넷 연결을 확인해 주세요.",
       "audio-capture": "마이크를 찾지 못했어요." }[e.error];
-    toast(why || `말로 찾기가 안 됐어요 (${e.error}). 글자로 적어 주세요.`);
+    toast((why || `말로 찾기가 안 됐어요 (이유: ${e.error}).`) + " " + KEYBOARD_TIP);
   };
   rec.onend = () => {
     $("micBtn").classList.remove("listening"); $("micBtn").textContent = "🎤"; rec = null;
@@ -402,7 +431,7 @@ $("micBtn").onclick = () => {
     rec.start();
     $("micBtn").classList.add("listening"); $("micBtn").textContent = "⏹";
     toast("말씀하세요… (끝나면 ⏹를 눌러도 돼요)");
-  } catch (e) { rec = null; toast("말로 찾기를 시작하지 못했어요. 다시 눌러 주세요."); }
+  } catch (e) { rec = null; toast(`말로 찾기를 시작하지 못했어요 (이유: ${e.name || "알 수 없음"}). ` + KEYBOARD_TIP); }
 };
 
 /* ===== 안내 준비: 경로 받기, 출발 방향, 소리 선택 ===== */
@@ -417,7 +446,7 @@ async function prepare(place) {
       data = await api("/walk", { sx: from.x, sy: from.y, ex: place.x, ey: place.y, name: place.name });
     }
     if (!data.steps || !data.steps.length) throw new Error("길을 찾지 못했어요.");
-    cur = { place, steps: data.steps, i: 0, bearing: data.startBearing ?? null };
+    cur = { place, steps: data.steps, i: 0, bearing: data.startBearing ?? null, path: data.path || [] };
     $("msg").textContent = "";
     $("readyDest").textContent = "🏁 " + place.name;
     $("readyInfo").textContent = [data.totalMinutes ? `걸어서 약 ${data.totalMinutes}분` : "", distText(data.totalMeters)].filter(Boolean).join(" · ");
@@ -458,6 +487,7 @@ function onOrient(e) {
   const so = (screen.orientation && screen.orientation.angle) || 0;
   heading = (h + so + 360) % 360;
   drawDir();
+  drawHeading();
 }
 async function startCompass() {
   try {
@@ -487,9 +517,117 @@ $("readyBack").onclick = () => show("home");
 $("goBtn").onclick = () => {
   if (API_BASE) saveRecent(cur.place);
   $("destName").textContent = "🏁 " + cur.place.name;
-  cur.i = 0;
+  cur.i = 0; follow = false;
   show("guide"); draw();
+  const view = load("view", "text");
+  if (view === "map") startCompass();
+  setView(view);
   if (soundOn()) speak();
+};
+
+/* ===== 지도 보기 =====
+   지도 키(JavaScript 키)는 파일에 적지 않고 중간 서버의 /config 에서 받아요. */
+let kakaoReady = null, map = null, mapObjs = [], routeOf = null, meOv = null, meEl = null, stepOv = null, watchId = null, follow = false;
+function loadKakao() {
+  if (kakaoReady) return kakaoReady;
+  kakaoReady = (async () => {
+    const { jsKey } = await api("/config", {});
+    if (!jsKey) throw new Error("지도 준비가 아직 안 됐어요.");
+    await new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(jsKey)}&autoload=false`;
+      s.onload = ok; s.onerror = () => fail(new Error("지도를 불러오지 못했어요."));
+      document.head.appendChild(s);
+    });
+    await new Promise(ok => kakao.maps.load(ok));
+  })();
+  kakaoReady.catch(() => { kakaoReady = null; });
+  return kakaoReady;
+}
+const LL = (x, y) => new kakao.maps.LatLng(Number(y), Number(x));
+function tagEl(text, cls) { const d = document.createElement("div"); d.className = "tag" + (cls ? " " + cls : ""); d.textContent = text; return d; }
+function setView(v) {
+  save("view", v);
+  $("viewText").classList.toggle("sel", v !== "map");
+  $("viewMap").classList.toggle("sel", v === "map");
+  $("guide").classList.toggle("guide-map", v === "map");
+  if (v === "map") openMap(); else $("mapWrap").hidden = true;
+}
+$("viewText").onclick = () => setView("text");
+$("viewMap").onclick = () => { startCompass(); setView("map"); };
+async function openMap() {
+  $("mapWrap").hidden = false;
+  $("mapMsg").hidden = false;
+  if (!API_BASE) { $("mapMsg").textContent = "연습 모드에서는 지도가 없어요. 실제 길을 찾으면 지도가 나와요."; return; }
+  if (!cur.path || !cur.path.length) { $("mapMsg").textContent = "이 길은 지도로 볼 수 없어요. 글자로 보기를 써 주세요."; return; }
+  $("mapMsg").textContent = "지도를 불러오는 중…";
+  try { await loadKakao(); } catch (e) { $("mapMsg").textContent = e.message + " 글자로 보기를 써 주세요."; return; }
+  if ($("mapWrap").hidden) return;
+  $("mapMsg").hidden = true;
+  if (!map) {
+    map = new kakao.maps.Map($("map"), { center: LL(cur.path[0][0], cur.path[0][1]), level: 2 });
+    kakao.maps.event.addListener(map, "dragstart", () => { follow = false; });
+  }
+  map.relayout();
+  drawRoute();
+  drawStepOnMap(true);
+  startTracking();
+  drawMe();
+}
+function drawRoute() {
+  if (routeOf === cur.path) return;
+  mapObjs.forEach(o => o.setMap(null)); mapObjs = [];
+  mapObjs.push(new kakao.maps.Polyline({ map, path: cur.path.map(p => LL(p[0], p[1])), strokeWeight: 9, strokeColor: "#1a3d7c", strokeOpacity: 0.85 }));
+  const end = cur.path[cur.path.length - 1];
+  mapObjs.push(new kakao.maps.CustomOverlay({ map, position: LL(end[0], end[1]), content: tagEl("🏁 " + cur.place.name, "dest"), yAnchor: 1.4, zIndex: 2 }));
+  routeOf = cur.path;
+}
+function stepTarget() {
+  const nxt = cur.steps[cur.i + 1];
+  if (nxt && nxt.x != null) return [nxt.x, nxt.y];
+  return cur.path[cur.path.length - 1];
+}
+// 다음에 돌 곳(또는 도착)에 표지물 이름표를 크게 붙이고, 내 위치와 함께 보이게 맞춰요.
+function drawStepOnMap(fit) {
+  if (!map || $("mapWrap").hidden || !cur.path.length) return;
+  const t = stepTarget(), s = cur.steps[cur.i];
+  if (stepOv) stepOv.setMap(null);
+  stepOv = new kakao.maps.CustomOverlay({ map, position: LL(t[0], t[1]), content: tagEl((ARROWS[s.turn] || "↑") + " " + s.landmark), yAnchor: 1.4, zIndex: 3 });
+  if (fit !== false && !follow) {
+    const b = new kakao.maps.LatLngBounds();
+    b.extend(LL(t[0], t[1]));
+    if (lastPos) b.extend(LL(lastPos.lng, lastPos.lat));
+    else if (s.x != null) b.extend(LL(s.x, s.y));
+    map.setBounds(b, 70, 40, 70, 40);
+    if (map.getLevel() < 2) map.setLevel(2);
+  }
+}
+function startTracking() {
+  if (watchId != null || !navigator.geolocation) return;
+  watchId = navigator.geolocation.watchPosition(p => {
+    lastPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+    drawMe();
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+function stopTracking() { if (watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(watchId); watchId = null; }
+function drawMe() {
+  if (!map || !lastPos) return;
+  const pos = LL(lastPos.lng, lastPos.lat);
+  if (!meOv) {
+    meEl = document.createElement("div"); meEl.className = "me nohead"; meEl.innerHTML = "<b></b><i></i>";
+    meOv = new kakao.maps.CustomOverlay({ map, position: pos, content: meEl, zIndex: 5 });
+  } else { meOv.setPosition(pos); meOv.setMap(map); }
+  if (follow) map.panTo(pos);
+  drawHeading();
+}
+function drawHeading() {
+  if (!meEl) return;
+  meEl.classList.toggle("nohead", heading == null);
+  if (heading != null) meEl.style.transform = `rotate(${heading}deg)`;
+}
+$("meBtn").onclick = () => {
+  follow = true;
+  if (lastPos && map) map.panTo(LL(lastPos.lng, lastPos.lat)); else toast("내 위치를 찾는 중이에요.");
 };
 
 /* ===== 안내 ===== */
@@ -503,6 +641,7 @@ function draw() {
   $("prevBtn").disabled = cur.i === 0;
   $("prevBtn").style.opacity = cur.i === 0 ? .4 : 1;
   $("nextBtn").textContent = cur.i === n - 1 ? "도착했어요 ✔" : "다음 ▶";
+  drawStepOnMap();
 }
 function speak() {
   if (!("speechSynthesis" in window)) { toast("이 휴대폰은 소리 안내가 안 돼요."); return; }
@@ -519,7 +658,7 @@ $("nextBtn").onclick = () => {
 };
 $("prevBtn").onclick = () => { if (cur.i > 0) { cur.i--; draw(); if (soundOn()) speak(); } };
 function goHome() {
-  stopVoice();
+  stopVoice(); stopTracking();
   $("results").innerHTML = ""; $("q").value = ""; $("msg").textContent = "";
   renderPlaces(); show("home");
 }
