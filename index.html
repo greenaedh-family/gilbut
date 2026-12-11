@@ -83,7 +83,7 @@
   .prev-head .ft { flex: 1; font-size: 17px; line-height: 1.35; }
   .prev-head .ft div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .prev-map { position: relative; flex: 1; min-height: 180px; }
-  .prev-sheet { max-height: 56%; display: flex; flex-direction: column; }
+  .prev-sheet { max-height: 66%; display: flex; flex-direction: column; }
   .sum { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .sum .mode { font-size: 16px; font-weight: 800; color: var(--green-d); background: var(--green-bg); border-radius: 8px; padding: 3px 8px; }
   .sum b { font-size: 34px; font-weight: 800; letter-spacing: -0.5px; }
@@ -92,6 +92,22 @@
   .steps li { display: flex; gap: 12px; padding: 9px 0; font-size: 18px; border-top: 1px solid var(--line); }
   .steps li i { font-style: normal; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); color: var(--sub); font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
   .steps li small { display: block; color: var(--sub); font-size: 15px; }
+  .tabs { display: flex; gap: 6px; background: var(--bg); border-radius: 14px; padding: 4px; margin-bottom: 12px; }
+  .tab { flex: 1; min-height: 48px; border-radius: 11px; font-size: 19px; font-weight: 800; color: var(--sub); }
+  .tab.on { background: var(--white); color: var(--green-d); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .routes { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0 2px; }
+  .rcard { flex: none; min-width: 132px; text-align: left; border: 2px solid var(--line); border-radius: 14px; padding: 8px 12px; background: var(--white); }
+  .rcard.on { border-color: var(--green); background: var(--green-bg); }
+  .rcard b { display: block; font-size: 21px; font-weight: 800; }
+  .rcard small { display: block; font-size: 14px; color: var(--sub); white-space: nowrap; }
+  .lines { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .ln { font-size: 15px; font-weight: 800; color: #fff; border-radius: 6px; padding: 2px 7px; }
+  .ln.bus { background: var(--blue); } .ln.subway { background: #7B4FD6; } .ln.town { background: #5BB025; }
+  .steps li i.walk { background: var(--green-bg); color: var(--green-d); }
+  .steps li i.bus { background: var(--blue); color: #fff; }
+  .steps li i.subway { background: #7B4FD6; color: #fff; }
+  .hint { font-size: 16px; color: var(--green-d); font-weight: 700; margin-top: 4px; }
+  .banner.ride { background: #1F5FCC; }
   .prev-actions { display: flex; align-items: center; gap: 10px; padding-top: 6px; }
   .prev-actions .btn-main { flex: 1; }
 
@@ -198,7 +214,13 @@
   </div>
   <div class="prev-map"><div class="map-box" id="prevMap"></div><div class="map-note" id="prevNote" hidden></div></div>
   <div class="sheet prev-sheet safe-bot">
-    <div class="sum"><span class="mode">도보</span><b id="pvTime">-</b><span id="pvDist"></span></div>
+    <div class="tabs" role="tablist">
+      <button class="tab on" id="tabWalk" type="button" role="tab">🚶 도보</button>
+      <button class="tab" id="tabTransit" type="button" role="tab">🚌 대중교통</button>
+    </div>
+    <div class="sum"><b id="pvTime">-</b><span id="pvDist"></span></div>
+    <div class="hint" id="pvHint" hidden></div>
+    <div class="routes" id="pvRoutes" hidden></div>
     <div class="msg" id="pvMsg"></div>
     <ol class="steps" id="pvSteps"></ol>
     <div class="prev-actions">
@@ -291,7 +313,8 @@ const SAMPLE_PLACES = [
       { turn: "arrive",   meters: 30,  text: "30m 가면 도착",     landmark: "파란 간판, 행복동 주민센터" },
     ] },
 ];
-const ARROWS = { straight: "↑", left: "←", right: "→", cross: "🚶", arrive: "🏁" };
+const ARROWS = { straight: "↑", left: "←", right: "→", cross: "🚶", arrive: "🏁", bus: "🚌", subway: "🚇" };
+const isRide = s => s && (s.turn === "bus" || s.turn === "subway");
 const HERE = { here: true, name: "현재 위치" };
 
 /* ===== 상태 ===== */
@@ -303,7 +326,8 @@ let pickFor = "to", pickSel = null, pickMoved = false, geoTimer = null;
 let kakaoReady = null;
 const maps = {};                   // pickMap, prevMap, guideMap
 let prevObjs = [], guideObjs = [], meOv = null, meEl = null, stepOv = null, follow = true, routeDrawnFor = null;
-let wasOff = false, lastAdvance = 0, modalOpen = false;
+let wasOff = false, lastAdvance = 0, modalOpen = false, alightWarned = false;
+let planMode = "walk", routeSeq = 0;   // 미리보기 탭: walk(도보) | transit(대중교통)
 
 /* ===== 공통 ===== */
 const $ = id => document.getElementById(id);
@@ -552,46 +576,106 @@ function toggleSound() { save("sound", !soundOn()); drawSound(); if (!soundOn())
 $("soundChip").onclick = toggleSound;
 $("soundBtn").onclick = toggleSound;
 
-async function goPreview(fixed) {
-  if (!origin || !dest) return;
+// 미리보기: 출발·도착 좌표를 정한 뒤, 고른 탭(도보/대중교통)의 경로를 받아 보여 줘요.
+async function goPreview(fixed, ri) {
+  if (!origin || !dest) return false;
   show("preview");
   $("pvFrom").textContent = placeLabel(origin); $("pvTo").textContent = placeLabel(dest);
-  $("pvTime").textContent = "-"; $("pvDist").textContent = ""; $("pvSteps").innerHTML = ""; $("pvMsg").textContent = API_BASE ? "길을 찾는 중이에요…" : "";
-  $("startBtn").disabled = true;
   drawSound();
   try {
-    let data, from, to;
-    if (!API_BASE) {
-      const sample = dest.steps ? dest : SAMPLE_PLACES[0];
-      data = { steps: sample.steps, totalMinutes: sample.minutes, totalMeters: sample.meters, startBearing: sample.startBearing, path: [] };
-      from = { name: placeLabel(origin) }; to = sample;
-    } else {
+    let from, to;
+    if (!API_BASE) { from = { name: placeLabel(origin) }; to = dest.steps ? dest : SAMPLE_PLACES[0]; }
+    else {
       from = fixed ? fixed.from : await resolvePlace(origin);
       to = fixed ? fixed.to : await resolvePlace(dest);
-      data = await api("/walk", { sx: from.x, sy: from.y, ex: to.x, ey: to.y, name: to.name });
     }
-    if (!data.steps || !data.steps.length) throw new Error("길을 찾지 못했어요.");
-    cur = { from, to, steps: data.steps, i: 0, bearing: data.startBearing ?? null, path: data.path || [], minutes: data.totalMinutes, meters: data.totalMeters };
-    $("pvMsg").textContent = "";
-    $("pvTime").textContent = minText(data.totalMinutes);
-    $("pvDist").textContent = [distText(data.totalMeters), data.totalMinutes ? `도착 ${clock(data.totalMinutes)}` : ""].filter(Boolean).join(" · ");
-    data.steps.forEach((s, n) => {
-      const li = document.createElement("li");
-      li.innerHTML = `<i></i><div><div></div><small></small></div>`;
-      li.querySelector("i").textContent = n + 1;
-      li.querySelector("div div").textContent = s.text;
-      li.querySelector("small").textContent = s.landmark;
-      $("pvSteps").appendChild(li);
-    });
-    $("startBtn").disabled = false;
-    saveTrip("preview");
-    drawPreviewMap();
+    cur = { from, to, steps: [], i: 0, bearing: null, path: [], minutes: null, meters: null, mode: planMode, routes: null, ri: 0 };
+  } catch (e) { clearPreview(e.message); return false; }
+  return loadRoute(ri || 0);
+}
+function clearPreview(msg) {
+  $("pvTime").textContent = "-"; $("pvDist").textContent = ""; $("pvSteps").innerHTML = "";
+  $("pvRoutes").hidden = true; $("pvHint").hidden = true; $("pvMsg").textContent = msg || "";
+  $("startBtn").disabled = true;
+}
+async function loadRoute(ri) {
+  const my = ++routeSeq;
+  $("tabWalk").classList.toggle("on", planMode === "walk"); $("tabTransit").classList.toggle("on", planMode === "transit");
+  clearPreview(API_BASE ? (planMode === "walk" ? "걷는 길을 찾는 중이에요…" : "대중교통 길을 찾는 중이에요…") : "");
+  cur.mode = planMode;
+  try {
+    if (planMode === "walk") {
+      let data;
+      if (!API_BASE) { const s = cur.to; data = { steps: s.steps, totalMinutes: s.minutes, totalMeters: s.meters, startBearing: s.startBearing, path: [] }; }
+      else data = await api("/walk", { sx: cur.from.x, sy: cur.from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name });
+      if (my !== routeSeq) return false;
+      if (!data.steps || !data.steps.length) throw new Error("길을 찾지 못했어요.");
+      useRoute(data);
+      if (data.totalMinutes > 25) { $("pvHint").textContent = "걷기에는 조금 멀어요. 🚌 대중교통도 눌러 보세요."; $("pvHint").hidden = false; }
+    } else {
+      if (!API_BASE) throw new Error("연습 모드에서는 대중교통이 없어요.");
+      const data = await api("/transit", { sx: cur.from.x, sy: cur.from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name });
+      if (my !== routeSeq) return false;
+      cur.routes = data.routes || [];
+      if (!cur.routes.length) throw new Error("대중교통 경로가 없어요.");
+      pickRoute(Math.min(ri, cur.routes.length - 1));
+    }
     return true;
   } catch (e) {
-    $("pvMsg").textContent = e.message || "길을 찾지 못했어요.";
+    if (my === routeSeq) clearPreview(e.message || "길을 찾지 못했어요.");
     return false;
   }
 }
+// 경로 하나를 현재 경로로 정하고 화면에 그려요.
+function useRoute(data) {
+  const path = data.path && data.path.length ? data.path : data.steps.flatMap(s => s.path || []);
+  Object.assign(cur, { steps: data.steps, i: 0, bearing: data.startBearing ?? null, path, minutes: data.totalMinutes, meters: data.totalMeters });
+  $("pvMsg").textContent = "";
+  $("pvTime").textContent = minText(data.totalMinutes);
+  const extra = cur.mode === "transit"
+    ? [data.transfers ? `환승 ${data.transfers}회` : "환승 없음", data.fare ? `${data.fare.toLocaleString()}원` : "", `걷기 ${distText(data.walkMeters)}`]
+    : [distText(data.totalMeters)];
+  $("pvDist").textContent = [...extra, data.totalMinutes ? `도착 ${clock(data.totalMinutes)}` : ""].filter(Boolean).join(" · ");
+  $("pvSteps").innerHTML = "";
+  data.steps.forEach((s, n) => {
+    if (cur.mode === "transit" && s.turn === "arrive") return;
+    const li = document.createElement("li");
+    li.innerHTML = `<i></i><div><div></div><small></small></div>`;
+    const ic = li.querySelector("i");
+    if (cur.mode === "transit") { ic.textContent = isRide(s) ? ARROWS[s.turn] : "🚶"; ic.className = s.mode; }
+    else ic.textContent = n + 1;
+    li.querySelector("div div").textContent = s.text + (isRide(s) ? ` · ${s.stopCount}정거장` : "");
+    li.querySelector("small").textContent = s.landmark + (s.minutes ? ` · 약 ${s.minutes}분` : "");
+    $("pvSteps").appendChild(li);
+  });
+  $("startBtn").disabled = false;
+  saveTrip("preview");
+  drawPreviewMap();
+}
+function lineChip(l) {
+  const span = document.createElement("span");
+  span.className = "ln " + (l.mode === "subway" ? "subway" : l.lineType === "마을" ? "town" : "bus");
+  span.textContent = l.mode === "subway" ? l.line : `${l.line}번`;
+  return span;
+}
+function pickRoute(ri) {
+  cur.ri = ri;
+  const box = $("pvRoutes"); box.innerHTML = "";
+  cur.routes.forEach((r, k) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "rcard" + (k === ri ? " on" : "");
+    b.innerHTML = `<b></b><small></small><div class="lines"></div>`;
+    b.querySelector("b").textContent = minText(r.totalMinutes);
+    b.querySelector("small").textContent = r.transfers ? `환승 ${r.transfers}회` : "환승 없음";
+    r.lines.slice(0, 3).forEach(l => b.querySelector(".lines").appendChild(lineChip(l)));
+    b.onclick = () => pickRoute(k);
+    box.appendChild(b);
+  });
+  box.hidden = cur.routes.length < 2;
+  useRoute(cur.routes[ri]);
+}
+$("tabWalk").onclick = () => { if (planMode === "walk") return; planMode = "walk"; save("mode", planMode); loadRoute(0); };
+$("tabTransit").onclick = () => { if (planMode === "transit") return; planMode = "transit"; save("mode", planMode); loadRoute(0); };
 async function drawPreviewMap() {
   if (!cur.path.length) { $("prevNote").textContent = API_BASE ? "이 길은 지도로 볼 수 없어요." : "연습 모드에서는 지도가 없어요."; $("prevNote").hidden = false; return; }
   const m = await ensureMap("prevMap", "prevNote", { x: cur.path[0][0], y: cur.path[0][1] });
@@ -604,9 +688,16 @@ async function drawPreviewMap() {
 }
 function drawRoute(m) {
   const objs = [];
-  const line = cur.path.map(p => LL(p[0], p[1]));
-  objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: 12, strokeColor: "#ffffff", strokeOpacity: 1 }));
-  objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: 8, strokeColor: "#03C75A", strokeOpacity: 1 }));
+  const COLOR = { walk: "#03C75A", bus: "#2D7FF9", subway: "#7B4FD6" };
+  const parts = cur.mode === "transit" ? cur.steps.filter(s => s.path && s.path.length > 1).map(s => [s.path, COLOR[s.mode] || COLOR.walk, s.mode === "walk"]) : [[cur.path, COLOR.walk, false]];
+  parts.forEach(([pts, color, dashed]) => {
+    const line = pts.map(p => LL(p[0], p[1]));
+    objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: 12, strokeColor: "#ffffff", strokeOpacity: 1 }));
+    objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: 8, strokeColor: color, strokeOpacity: 1, strokeStyle: dashed ? "shortdash" : "solid" }));
+  });
+  if (cur.mode === "transit") cur.steps.filter(isRide).forEach(s => {
+    objs.push(new kakao.maps.CustomOverlay({ map: m, position: LL(s.x, s.y), content: tagEl(`${ARROWS[s.turn]} ${s.mode === "subway" && !/역$/.test(s.board) ? s.board + "역" : s.board} 승차`, "step"), yAnchor: 1.3, zIndex: 1 }));
+  });
   const s = cur.path[0], e = cur.path[cur.path.length - 1];
   objs.push(new kakao.maps.CustomOverlay({ map: m, position: LL(s[0], s[1]), content: tagEl("출발", "start"), yAnchor: 1.3, zIndex: 2 }));
   objs.push(new kakao.maps.CustomOverlay({ map: m, position: LL(e[0], e[1]), content: tagEl("도착 · " + cur.to.name, "end"), yAnchor: 1.3, zIndex: 2 }));
@@ -636,19 +727,25 @@ function drawStep() {
   const s = cur.steps[cur.i];
   $("bnAct").textContent = s.text;
   $("bnMark").textContent = s.landmark;
-  $("bnDist").textContent = s.turn === "arrive" ? "도착 근처" : (s.meters >= 10 ? distText(s.meters) : "");
+  $("bnDist").textContent = s.turn === "arrive" ? "도착 근처" : isRide(s) ? `${s.stopCount}정거장` : (s.meters >= 10 ? distText(s.meters) : "");
   $("compass").textContent = ARROWS[s.turn] || "↑"; clearRot($("compass"));
+  $("banner").className = "banner" + (isRide(s) ? " ride" : "");
+  alightWarned = false;
   $("prevStep").style.opacity = cur.i === 0 ? .35 : 1;
   drawRemain(null);
   drawStepOnMap();
   liveGuide();
 }
+// 남은 시간: 단계마다 카카오가 준 시간(대중교통)을 쓰고, 없으면 거리 ÷ 걷는 속도로 계산해요.
 function drawRemain(dNow) {
-  let m = 0;
-  for (let k = cur.i + 1; k < cur.steps.length; k++) m += cur.steps[k].meters || 0;
-  m += dNow != null ? dNow : (cur.steps[cur.i].meters || 0);
-  const speed = cur.minutes && cur.meters ? cur.meters / cur.minutes : 67; // m/분
-  const min = Math.max(1, Math.round(m / speed));
+  const speed = cur.mode !== "transit" && cur.minutes && cur.meters ? cur.meters / cur.minutes : 67; // m/분
+  const stepMin = s => s.minutes != null ? s.minutes : (s.meters || 0) / speed;
+  const s = cur.steps[cur.i];
+  let m = 0, t = 0;
+  for (let k = cur.i + 1; k < cur.steps.length; k++) { m += cur.steps[k].meters || 0; t += stepMin(cur.steps[k]); }
+  m += dNow != null ? dNow : (s.meters || 0);
+  t += stepMin(s) * (dNow != null && s.meters ? Math.min(1, dNow / s.meters) : 1);
+  const min = Math.max(1, Math.round(t));
   $("remMain").textContent = `남은 ${minText(min)} · ${distText(m)}`;
   $("remSub").textContent = `도착 ${clock(min)} · ${cur.i + 1}/${cur.steps.length}단계`;
 }
@@ -743,12 +840,29 @@ function distToPath(x, y) {
 function liveGuide() {
   if (!$("guide").classList.contains("on")) return;
   const s = cur.steps[cur.i], t = stepTarget(), c = $("compass"), live = $("bnLive"), bn = $("banner");
-  if (!API_BASE || !t || !lastPos) { bn.className = "banner"; live.textContent = API_BASE ? "내 위치를 찾는 중이에요…" : ""; return; }
+  if (!API_BASE || !t || !lastPos) { bn.className = "banner" + (isRide(s) ? " ride" : ""); live.textContent = API_BASE ? "내 위치를 찾는 중이에요…" : ""; return; }
   const d = geoDist(lastPos.lng, lastPos.lat, Number(t[0]), Number(t[1]));
   const good = posAcc != null && posAcc <= 30;
   if (!modalOpen && good && Date.now() - lastAdvance > 4000) {
     const last = cur.i === cur.steps.length - 1;
-    if ((last && d < 20) || (!last && d < 15)) { if (navigator.vibrate) navigator.vibrate(150); goStep(cur.i + 1); return; }
+    // 다음 단계로 넘어가는 거리: 걷기 15m, 정류장 도착 25m, 내릴 정류장 60m, 도착 20m
+    const near = last ? 20 : isRide(s) ? 60 : isRide(cur.steps[cur.i + 1]) ? 25 : 15;
+    if (d < near) { if (navigator.vibrate) navigator.vibrate(150); goStep(cur.i + 1); return; }
+  }
+  if (isRide(s)) {   // 버스·지하철 타는 중: 나침반 대신 내릴 곳까지 남은 거리
+    bn.className = "banner ride"; c.textContent = ARROWS[s.turn]; clearRot(c);
+    drawRemain(Math.min(d, s.meters || d));
+    const atBoard = geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) < 80;
+    if (atBoard) live.textContent = `${s.board}에서 ${s.mode === "bus" ? s.line + "번 버스를" : s.line + " 열차를"} 기다리세요`;
+    else if (d < 500) {
+      live.textContent = `🔔 곧 내려요! ${s.alight}에서 내리세요`;
+      if (!alightWarned) {
+        alightWarned = true;
+        if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+        if (soundOn() && "speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(`곧 ${s.alight}입니다. 내릴 준비를 하세요.`); u.lang = "ko-KR"; speechSynthesis.speak(u); }
+      }
+    } else live.textContent = `내릴 곳(${s.alight})까지 ${distText(d)}`;
+    return;
   }
   $("bnDist").textContent = s.turn === "arrive" && d < 30 ? "거의 다 왔어요" : distText(d);
   drawRemain(d);
@@ -836,7 +950,7 @@ $("backTripBtn").onclick = () => {
    경로 자체는 저장하지 않고(카카오 정책) 출발·도착 좌표, 단계, 화면만 이 탭에 기억해요. */
 function saveTrip(screen) {
   if (!API_BASE) return;
-  try { sessionStorage.setItem("trip", JSON.stringify({ from: cur.from, to: cur.to, i: cur.i, screen, at: Date.now() })); } catch (e) {}
+  try { sessionStorage.setItem("trip", JSON.stringify({ from: cur.from, to: cur.to, i: cur.i, mode: cur.mode, ri: cur.ri, screen, at: Date.now() })); } catch (e) {}
 }
 function clearTrip() { try { sessionStorage.removeItem("trip"); } catch (e) {} }
 async function restoreTrip() {
@@ -844,11 +958,13 @@ async function restoreTrip() {
   try { t = JSON.parse(sessionStorage.getItem("trip") || "null"); } catch (e) {}
   if (!t || !t.from || !t.to || Date.now() - t.at > 6 * 3600 * 1000) return;
   origin = t.from.name === "현재 위치" ? HERE : t.from; dest = t.to;
-  const ok = await goPreview({ from: t.from, to: t.to });
+  planMode = t.mode === "transit" ? "transit" : "walk";
+  const ok = await goPreview({ from: t.from, to: t.to }, t.ri || 0);
   if (!ok) { clearTrip(); return; }
   if (t.screen === "guide") { cur.i = Math.min(Math.max(0, t.i || 0), cur.steps.length - 1); startGuide(true); }
 }
 
+planMode = load("mode", "walk") === "transit" && API_BASE ? "transit" : "walk";
 renderHome();
 locateHere();
 restoreTrip();
