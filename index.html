@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1a3d7c">
 <title>쉬운 길안내</title>
-<meta name="claude:search" content="어르신을 위한 큰 글씨 도보 길안내 시험판이에요. 가실 곳을 찾거나 자주 가는 곳 버튼을 누르면, 큰 화살표와 짧은 문장, 근처 건물 이름으로 한 단계씩 안내해요. 연습용 예시 경로로 동작하는 모바일 웹 내비게이션 시제품이에요.">
-<!-- 이 화면은 연습용 시제품이에요. -->
+<meta name="claude:search" content="어르신을 위한 큰 글씨 도보 길안내 시험판이에요. 출발지와 가실 곳을 검색어 완성으로 고르고, 나침반으로 출발 방향을 맞춘 뒤 큰 화살표와 짧은 문장으로 한 단계씩 안내받아요. 소리 안내는 직접 켤 때만 나와요.">
 <style>
   :root {
     --bg: #fffdf7; --ink: #111; --sub: #444; --blue: #1a3d7c; --blue2: #2a5bb5;
     --yellow: #ffd84d; --green: #1f7a3a; --red: #b3261e; --line: #d6d0c0;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; }
   body {
     font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
@@ -20,30 +20,47 @@
     -webkit-text-size-adjust: 100%; word-break: keep-all;
   }
   .screen { display: none; min-height: 100%;
-    padding: calc(20px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)); flex-direction: column; gap: 18px; max-width: 520px; margin: 0 auto; }
+    padding: calc(20px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+    flex-direction: column; gap: 18px; max-width: 520px; margin: 0 auto; }
   .screen.on { display: flex; }
   h1 { font-size: 34px; margin: 4px 0 0; }
-  h2 { font-size: 26px; margin: 0; }
+  h2 { font-size: 28px; margin: 0; }
   .demo { background: #fff3c4; border: 2px dashed #c9a400; border-radius: 12px; padding: 8px 12px; font-size: 17px; }
   .box { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 16px; }
   .label { font-size: 19px; color: var(--sub); margin-bottom: 6px; }
   .from { font-size: 24px; font-weight: 700; }
+  .fromRow { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   button { font: inherit; cursor: pointer; border: none; border-radius: 18px; }
   .big { width: 100%; min-height: 76px; font-size: 26px; font-weight: 800; padding: 14px; }
   .primary { background: var(--blue); color: #fff; }
   .primary:active { background: var(--blue2); }
+  .primary:disabled { opacity: .6; }
   .ghost { background: #fff; color: var(--blue); border: 3px solid var(--blue); }
-  .search { display: flex; gap: 10px; }
-  .search input {
-    flex: 1; min-width: 0; font-size: 24px; padding: 14px; border: 3px solid var(--blue);
+  .linkbtn { background: none; color: var(--blue); text-decoration: underline; font-size: 20px; padding: 8px 4px; min-height: 44px; }
+  .search { display: flex; gap: 10px; align-items: flex-start; }
+  .field { flex: 1; min-width: 0; position: relative; }
+  .field input {
+    width: 100%; font-size: 24px; padding: 14px; border: 3px solid var(--blue);
     border-radius: 16px; background: #fff;
   }
-  .mic { width: 76px; min-width: 76px; background: var(--yellow); font-size: 34px; }
+  .sugg { border: 3px solid var(--blue); border-top: none; border-radius: 0 0 16px 16px; background: #fff; overflow: hidden; margin-top: -8px; padding-top: 8px; }
+  .sugg button { display: block; width: 100%; text-align: left; background: #fff; border-radius: 0; border-top: 1px solid var(--line); padding: 12px 14px; font-size: 22px; font-weight: 700; }
+  .sugg button:active { background: #e8efff; }
+  .sugg small { display: block; font-size: 16px; font-weight: 400; color: var(--sub); }
+  .mic { width: 76px; min-width: 76px; height: 64px; background: var(--yellow); font-size: 34px; }
+  .mic.listening { background: #ff8a80; }
   .place { display: flex; align-items: center; gap: 14px; text-align: left; background: #fff; border: 3px solid var(--line); padding: 16px; width: 100%; }
   .place .ico { font-size: 40px; }
   .place b { display: block; font-size: 26px; }
   .place span { font-size: 18px; color: var(--sub); }
   .msg { font-size: 20px; color: var(--red); min-height: 1em; }
+
+  /* 안내 준비 화면 */
+  .seg { display: flex; gap: 10px; }
+  .seg button { flex: 1; min-height: 66px; font-size: 21px; font-weight: 800; background: #fff; border: 3px solid var(--line); color: #333; }
+  .seg button.sel { border-color: var(--blue); background: #e8efff; color: var(--blue); }
+  .hint { text-align: center; font-size: 23px; font-weight: 700; margin: 0; }
+  .first { font-size: 19px; color: var(--sub); text-align: center; }
 
   /* 안내 화면 */
   .top { display: flex; justify-content: space-between; align-items: center; font-size: 20px; color: var(--sub); }
@@ -53,11 +70,11 @@
   .arrow {
     width: 190px; height: 190px; border-radius: 50%; background: var(--blue); color: #fff;
     display: flex; align-items: center; justify-content: center; font-size: 120px; line-height: 1;
-    box-shadow: 0 6px 0 #0d2550;
+    box-shadow: 0 6px 0 #0d2550; transition: transform .25s ease-out, background .2s;
   }
+  .arrow.okdir { background: var(--green); box-shadow: 0 6px 0 #0f4a22; }
   .act { font-size: 40px; font-weight: 900; text-align: center; margin: 0; }
   .mark { background: var(--yellow); border-radius: 16px; padding: 14px 16px; font-size: 26px; font-weight: 700; text-align: center; }
-  .mark small { display: block; font-size: 19px; font-weight: 400; }
   .row { display: flex; gap: 12px; }
   .row > button { flex: 1; }
   .small { min-height: 60px; font-size: 21px; font-weight: 700; padding: 10px; }
@@ -66,31 +83,46 @@
   .toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 92%;
     background: #222; color: #fff; padding: 14px 18px; border-radius: 14px; font-size: 20px;
-    opacity: 0; pointer-events: none; transition: opacity .25s;
+    opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 9;
   }
   .toast.on { opacity: 1; }
   .done-ico { font-size: 110px; text-align: center; }
+  @media (prefers-reduced-motion: reduce) { .arrow, .progress i { transition: none; } }
 </style>
 </head>
 <body>
 
-<!-- 1. 첫 화면: 출발지 → 목적지 -->
+<!-- 1. 첫 화면: 출발지 → 가실 곳 -->
 <section class="screen on" id="home">
   <h1>어디로 갈까요?</h1>
-  <div class="demo" id="demoNote">예시 모드: 실제 길이 아닌 연습용 경로예요.</div>
+  <div class="demo" id="demoNote">연습 모드: 실제 길이 아닌 연습용 경로예요.</div>
 
   <div class="box">
-    <div class="label">출발</div>
+    <div class="fromRow">
+      <div class="label" style="margin:0">출발</div>
+      <button class="linkbtn" id="fromChange" type="button">출발지 바꾸기</button>
+    </div>
     <div class="from" id="fromText">📍 지금 있는 곳</div>
+    <div class="label" id="fromSub" style="margin:2px 0 0"></div>
+    <div id="fromSearch" hidden style="margin-top:12px">
+      <div class="field">
+        <input id="fq" type="search" placeholder="출발할 곳 이름" aria-label="출발할 곳 검색" autocomplete="off">
+        <div class="sugg" id="fsugg" hidden></div>
+      </div>
+      <button class="linkbtn" id="fromHere" type="button">📍 지금 있는 곳에서 출발</button>
+    </div>
   </div>
 
   <div>
     <div class="label">가실 곳</div>
     <div class="search">
-      <input id="q" type="search" placeholder="예: 병원" aria-label="가실 곳 검색">
-      <button class="mic" id="micBtn" aria-label="말로 찾기">🎤</button>
+      <div class="field">
+        <input id="q" type="search" placeholder="예: 역삼역" aria-label="가실 곳 검색" autocomplete="off">
+        <div class="sugg" id="qsugg" hidden></div>
+      </div>
+      <button class="mic" id="micBtn" type="button" aria-label="말로 찾기">🎤</button>
     </div>
-    <button class="big primary" id="findBtn" style="margin-top:12px">찾기</button>
+    <button class="big primary" id="findBtn" type="button" style="margin-top:12px">찾기</button>
     <div class="msg" id="msg"></div>
   </div>
 
@@ -100,7 +132,28 @@
   <div id="places" style="display:flex;flex-direction:column;gap:12px"></div>
 </section>
 
-<!-- 2. 안내 화면 (도보 · 글자 모드) -->
+<!-- 2. 안내 준비: 출발 방향 + 소리 선택 -->
+<section class="screen" id="ready">
+  <h2 id="readyDest"></h2>
+  <div class="box" id="readyInfo" style="font-size:22px;font-weight:700"></div>
+
+  <div class="label" style="margin:0">출발 방향</div>
+  <div class="arrowbox"><div class="arrow" id="dirArrow" aria-hidden="true">↑</div></div>
+  <p class="hint" id="dirText"></p>
+  <div class="first" id="firstStep"></div>
+  <button class="big ghost" id="compassBtn" type="button">🧭 방향 찾기</button>
+
+  <div class="label" style="margin:0">소리 안내</div>
+  <div class="seg">
+    <button id="soundOff" type="button">🔇 소리 없이</button>
+    <button id="soundOn" type="button">🔊 소리로 안내</button>
+  </div>
+
+  <button class="big primary" id="goBtn" type="button">안내 시작</button>
+  <button class="linkbtn" id="readyBack" type="button">◀ 다시 고르기</button>
+</section>
+
+<!-- 3. 안내 화면 (도보 · 글자 모드) -->
 <section class="screen" id="guide">
   <div class="top"><span id="destName"></span><span id="stepNo"></span></div>
   <div class="progress"><i id="bar"></i></div>
@@ -109,40 +162,39 @@
   <p class="act" id="act"></p>
   <div class="mark" id="mark"></div>
 
-  <button class="big ghost" id="speakBtn">🔊 소리로 듣기</button>
+  <button class="big ghost" id="speakBtn" type="button">🔊 소리로 듣기</button>
   <div class="row">
-    <button class="big ghost small" id="prevBtn">◀ 이전</button>
-    <button class="big primary" id="nextBtn">다음 ▶</button>
+    <button class="big ghost small" id="prevBtn" type="button">◀ 이전</button>
+    <button class="big primary" id="nextBtn" type="button">다음 ▶</button>
   </div>
   <div class="row">
-    <button class="small warn" id="reportBtn">이 건물이 안 보여요</button>
-    <button class="small end" id="stopBtn">안내 끝내기</button>
+    <button class="small warn" id="reportBtn" type="button">이 건물이 안 보여요</button>
+    <button class="small end" id="stopBtn" type="button">안내 끝내기</button>
   </div>
 </section>
 
-<!-- 3. 도착 화면 -->
+<!-- 4. 도착 화면 -->
 <section class="screen" id="arrive">
   <div class="done-ico">🎉</div>
   <h1 style="text-align:center" id="arriveText">도착했어요</h1>
   <p style="text-align:center;font-size:24px">수고하셨어요.</p>
-  <button class="big primary" id="homeBtn">처음으로</button>
+  <button class="big primary" id="homeBtn" type="button">처음으로</button>
 </section>
 
 <div class="toast" id="toast"></div>
 
 <script>
+{
 /* ===== 설정 =====
-   API_BASE: 중간 서버(Cloudflare Workers) 주소. 실제 카카오 장소·도보 경로를 받아요.
-   주소 끝에 #demo 를 붙이면(또는 API_BASE가 비면) 연습용 예시 경로를 써요.
+   API_BASE_URL: 중간 서버(Cloudflare Workers) 주소. 실제 카카오 장소·도보 경로를 받아요.
+   주소 끝에 #demo 를 붙이면 연습용 예시 경로를 써요.
    ※ 카카오 키는 여기에 절대 넣지 않아요. 키는 중간 서버에만 있어요. */
 const API_BASE_URL = "https://gilbut.greenaedh.workers.dev";
 const API_BASE = location.hash === "#demo" ? "" : API_BASE_URL;
 
-/* ===== 예시 데이터 (연습용, 실제 장소 아님) =====
-   turn: straight | left | right | cross(횡단보도) | arrive
-   landmark: 5년 이상 영업한 곳 / 공공기관 등 잘 안 바뀌는 곳만 */
+/* ===== 예시 데이터 (연습용, 실제 장소 아님) ===== */
 const SAMPLE_PLACES = [
-  { id: "hospital", icon: "🏥", name: "튼튼내과의원", hint: "걸어서 약 12분", keys: ["병원","내과","튼튼"],
+  { id: "hospital", icon: "🏥", name: "튼튼내과의원", hint: "걸어서 약 12분", keys: ["병원","내과","튼튼"], minutes: 12, meters: 800, startBearing: 45,
     steps: [
       { turn: "straight", meters: 150, text: "150m 앞으로 걷기", landmark: "왼쪽에 한빛은행이 보여요" },
       { turn: "cross",    meters: 20,  text: "횡단보도 건너기",   landmark: "초록불일 때 건너세요" },
@@ -151,14 +203,14 @@ const SAMPLE_PLACES = [
       { turn: "left",     meters: 0,   text: "왼쪽으로 돌기",     landmark: "행복약국 옆 골목이에요" },
       { turn: "arrive",   meters: 50,  text: "50m 가면 도착",     landmark: "건물 2층, 튼튼내과의원" },
     ] },
-  { id: "center", icon: "🏛️", name: "행복동 주민센터", hint: "걸어서 약 8분", keys: ["주민센터","동사무소","행복"],
+  { id: "center", icon: "🏛️", name: "행복동 주민센터", hint: "걸어서 약 8분", keys: ["주민센터","동사무소","행복"], minutes: 8, meters: 480, startBearing: 180,
     steps: [
       { turn: "straight", meters: 200, text: "200m 앞으로 걷기", landmark: "오른쪽에 초등학교 담장이 있어요" },
       { turn: "left",     meters: 0,   text: "왼쪽으로 돌기",     landmark: "학교 정문 앞에서 돌아요" },
       { turn: "straight", meters: 250, text: "250m 앞으로 걷기", landmark: "버스정류장을 지나요" },
       { turn: "arrive",   meters: 30,  text: "30m 가면 도착",     landmark: "파란 간판, 행복동 주민센터" },
     ] },
-  { id: "market", icon: "🛒", name: "대한시장", hint: "걸어서 약 10분", keys: ["시장","대한","장보기"],
+  { id: "market", icon: "🛒", name: "대한시장", hint: "걸어서 약 10분", keys: ["시장","대한","장보기"], minutes: 10, meters: 470, startBearing: 270,
     steps: [
       { turn: "right",    meters: 0,   text: "오른쪽으로 돌기",   landmark: "집 앞 큰길 쪽으로 나가요" },
       { turn: "straight", meters: 400, text: "400m 앞으로 걷기", landmark: "지하철 3번 출구를 지나요" },
@@ -166,10 +218,23 @@ const SAMPLE_PLACES = [
       { turn: "arrive",   meters: 40,  text: "40m 가면 도착",     landmark: "시장 입구 큰 아치 간판" },
     ] },
 ];
-
 const ARROWS = { straight: "↑", left: "←", right: "→", cross: "🚶", arrive: "🏁" };
 
-/* ===== 경로 가져오기 ===== */
+/* ===== 공통 ===== */
+const $ = id => document.getElementById(id);
+function show(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+  window.scrollTo(0, 0);
+}
+function toast(t) {
+  const el = $("toast"); el.textContent = t; el.classList.add("on");
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2800);
+}
+function load(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function distText(m) { return m == null ? "" : m < 1000 ? `${m}m` : `${(m / 1000).toFixed(1)}km`; }
+function stopVoice() { if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+
 async function api(path, params) {
   let res;
   try { res = await fetch(`${API_BASE}${path}?${new URLSearchParams(params)}`); }
@@ -178,13 +243,8 @@ async function api(path, params) {
   if (!res.ok) throw new Error(data.error || "잠시 뒤에 다시 해 주세요.");
   return data;
 }
-async function getRoute(place) {
-  if (!API_BASE) return place.steps;            // 예시 모드
-  // 실제 모드: 중간 서버가 카카오 도보 API를 불러 쉬운 문장으로 바꿔 돌려줘요.
-  const pos = await getPosition();
-  const data = await api("/walk", { sx: pos.lng, sy: pos.lat, ex: place.x, ey: place.y, name: place.name });
-  return data.steps;
-}
+
+/* ===== 위치 ===== */
 let lastPos = null;
 function getPosition() {
   return new Promise((ok, fail) => navigator.geolocation
@@ -195,74 +255,115 @@ function getPosition() {
     : fail(new Error("이 휴대폰에서는 위치를 쓸 수 없어요.")));
 }
 
-/* 최근 간 곳 (이 휴대폰에만 저장, 최대 5곳) */
-function loadRecent() { try { return JSON.parse(localStorage.getItem("recent") || "[]"); } catch (e) { return []; } }
-function saveRecent(p) {
+/* ===== 출발지 ===== */
+let origin = null; // null = 지금 있는 곳, 아니면 { name, address, x, y }
+async function useHere() {
+  origin = null;
+  $("fromText").textContent = "📍 지금 있는 곳";
+  $("fromSearch").hidden = true; $("fq").value = "";
+  if (!API_BASE) { $("fromSub").textContent = "연습 모드"; return; }
+  $("fromSub").textContent = "위치 찾는 중…";
   try {
-    const list = loadRecent().filter(r => r.name !== p.name);
-    list.unshift({ name: p.name, address: p.address || "", x: p.x, y: p.y });
-    localStorage.setItem("recent", JSON.stringify(list.slice(0, 5)));
-  } catch (e) {}
+    const pos = await getPosition();
+    const a = await api("/address", { x: pos.lng, y: pos.lat });
+    if (origin === null) $("fromSub").textContent = a.name ? `${a.dong ? a.dong + " · " : ""}${a.name} 근처` : "";
+  } catch (e) { if (origin === null) $("fromSub").textContent = e.message; }
 }
+function useOrigin(p) {
+  origin = { name: p.name, address: p.address || "", x: p.x, y: p.y };
+  $("fromText").textContent = "🏠 " + p.name;
+  $("fromSub").textContent = p.address || "";
+  $("fromSearch").hidden = true;
+}
+$("fromChange").onclick = () => { $("fromSearch").hidden = false; $("fq").focus(); };
+$("fromHere").onclick = useHere;
 
-/* ===== 화면 전환 ===== */
-const $ = id => document.getElementById(id);
-function show(id) {
-  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
-  window.scrollTo(0, 0);
+/* ===== 검색어 완성 ===== */
+async function searchPlaces(q, size) {
+  if (!API_BASE) return SAMPLE_PLACES.filter(p => p.name.includes(q) || p.keys.some(k => k.includes(q) || q.includes(k)));
+  const params = { q, size };
+  if (lastPos) Object.assign(params, { x: lastPos.lng, y: lastPos.lat });
+  return (await api("/search", params)).places;
 }
-function toast(t) {
-  const el = $("toast"); el.textContent = t; el.classList.add("on");
-  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2500);
+function attachSuggest(input, box, onPick) {
+  let timer, seq = 0;
+  const run = () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (!q) { box.hidden = true; return; }
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      let list = [];
+      try { list = await searchPlaces(q, 5); } catch (e) { list = []; }
+      if (my !== seq || input.value.trim() !== q) return; // 더 새 입력이 있으면 버려요
+      box.innerHTML = "";
+      list.forEach(p => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = p.name;
+        const s = document.createElement("small");
+        s.textContent = [distText(p.distance), p.address || p.hint].filter(Boolean).join(" · ");
+        b.appendChild(s);
+        b.addEventListener("mousedown", e => e.preventDefault());
+        b.onclick = () => { input.value = p.name; box.hidden = true; onPick(p); };
+        box.appendChild(b);
+      });
+      box.hidden = !list.length;
+    }, 300);
+  };
+  input.addEventListener("input", run);
+  input.addEventListener("blur", () => setTimeout(() => { box.hidden = true; }, 250));
+  return run;
 }
+attachSuggest($("fq"), $("fsugg"), useOrigin);
+const suggestDest = attachSuggest($("q"), $("qsugg"), () => find());
 
-/* ===== 첫 화면 ===== */
-if (API_BASE) $("demoNote").style.display = "none";
+/* ===== 가실 곳 찾기 ===== */
+if (API_BASE) $("demoNote").hidden = true;
 function placeButton(icon, name, hint, onclick) {
   const b = document.createElement("button");
-  b.className = "place";
+  b.type = "button"; b.className = "place";
   b.innerHTML = `<span class="ico"></span><div><b></b><span></span></div>`;
   b.querySelector(".ico").textContent = icon;
   b.querySelector("b").textContent = name;
-  b.querySelector("div span").textContent = hint;
+  b.querySelector("div span").textContent = hint || "";
   b.onclick = onclick;
   return b;
+}
+function loadRecent() { return load("recent", []); }
+function saveRecent(p) {
+  const list = loadRecent().filter(r => r.name !== p.name);
+  list.unshift({ name: p.name, address: p.address || "", x: p.x, y: p.y });
+  save("recent", list.slice(0, 5));
 }
 function renderPlaces() {
   $("places").innerHTML = "";
   if (!API_BASE) {
-    SAMPLE_PLACES.forEach(p => $("places").appendChild(placeButton(p.icon, p.name, p.hint, () => start(p))));
+    SAMPLE_PLACES.forEach(p => $("places").appendChild(placeButton(p.icon, p.name, p.hint, () => prepare(p))));
     return;
   }
   const recent = loadRecent();
   $("placesLabel").textContent = "최근 간 곳";
-  $("placesLabel").style.display = recent.length ? "" : "none";
-  recent.forEach(p => $("places").appendChild(placeButton("🕘", p.name, p.address, () => start(p))));
+  $("placesLabel").hidden = !recent.length;
+  recent.forEach(p => $("places").appendChild(placeButton("🕘", p.name, p.address, () => prepare(p))));
 }
-function distText(m) { return m == null ? "" : m < 1000 ? `${m}m` : `${(m / 1000).toFixed(1)}km`; }
 async function find() {
   const q = $("q").value.trim();
-  $("msg").textContent = "";
-  $("results").innerHTML = "";
+  $("msg").textContent = ""; $("results").innerHTML = ""; $("qsugg").hidden = true;
   if (!q) { $("msg").textContent = "가실 곳을 적거나 🎤를 눌러 말해 주세요."; return; }
-  if (!API_BASE) {
-    const hit = SAMPLE_PLACES.find(p => p.name.includes(q) || p.keys.some(k => q.includes(k) || k.includes(q)));
-    if (hit) start(hit);
-    else $("msg").textContent = "예시 모드에서는 '병원', '주민센터', '시장'만 찾을 수 있어요.";
-    return;
-  }
   $("findBtn").disabled = true; $("findBtn").textContent = "찾는 중…";
   try {
-    const params = { q };
-    if (lastPos) Object.assign(params, { x: lastPos.lng, y: lastPos.lat });
-    const { places } = await api("/search", params);
-    if (!places.length) { $("msg").textContent = "찾는 곳이 없어요. 다른 이름으로 찾아 주세요."; return; }
+    const places = await searchPlaces(q, 10);
+    if (!places.length) {
+      $("msg").textContent = API_BASE ? "찾는 곳이 없어요. 다른 이름으로 찾아 주세요." : "연습 모드에서는 '병원', '주민센터', '시장'만 찾을 수 있어요.";
+      return;
+    }
     const label = document.createElement("div");
     label.className = "label"; label.textContent = "어느 곳인가요? 눌러 주세요";
     $("results").appendChild(label);
     places.forEach(p => {
-      const hint = [distText(p.distance), p.address].filter(Boolean).join(" · ");
-      $("results").appendChild(placeButton("📍", p.name, hint, () => start(p)));
+      const hint = [distText(p.distance), p.address || p.hint].filter(Boolean).join(" · ");
+      $("results").appendChild(placeButton(p.icon || "📍", p.name, hint, () => prepare(p)));
     });
   } catch (e) {
     $("msg").textContent = e.message;
@@ -270,61 +371,141 @@ async function find() {
     $("findBtn").disabled = false; $("findBtn").textContent = "찾기";
   }
 }
-// 첫 화면에서 지금 위치를 미리 찾아 둬요 (가까운 곳부터 보여 주려고)
-if (API_BASE) {
-  $("fromText").textContent = "📍 지금 위치 찾는 중…";
-  getPosition()
-    .then(() => { $("fromText").textContent = "📍 지금 있는 곳"; })
-    .catch(e => { $("fromText").textContent = "📍 위치를 못 찾았어요"; $("msg").textContent = e.message; });
-}
 $("findBtn").onclick = find;
 $("q").addEventListener("keydown", e => { if (e.key === "Enter") find(); });
 
-// 말로 찾기 (휴대폰·브라우저가 지원할 때만)
+/* ===== 말로 찾기 =====
+   휴대폰에 따라 '최종 결과' 신호가 안 올 때가 있어서, 들리는 대로 바로 적고 끝나면 검색해요. */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
 $("micBtn").onclick = () => {
   if (!SR) { toast("이 휴대폰에서는 말로 찾기가 안 돼요. 글자로 적어 주세요."); return; }
-  const r = new SR(); r.lang = "ko-KR"; r.interimResults = false;
-  toast("말씀하세요…");
-  r.onresult = e => { $("q").value = e.results[0][0].transcript; find(); };
-  r.onerror = () => toast("잘 못 들었어요. 다시 눌러 주세요.");
-  r.start();
+  if (rec) { rec.stop(); return; }
+  let heard = "";
+  rec = new SR();
+  rec.lang = "ko-KR"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  rec.onresult = e => {
+    heard = Array.from(e.results).map(r => r[0].transcript).join("").trim();
+    $("q").value = heard;
+  };
+  rec.onerror = e => {
+    const why = { "not-allowed": "마이크 사용을 허락해 주세요.", "service-not-allowed": "마이크 사용을 허락해 주세요.",
+      "no-speech": "말씀이 안 들렸어요. 다시 눌러 주세요.", "network": "인터넷 연결을 확인해 주세요.",
+      "audio-capture": "마이크를 찾지 못했어요." }[e.error];
+    toast(why || `말로 찾기가 안 됐어요 (${e.error}). 글자로 적어 주세요.`);
+  };
+  rec.onend = () => {
+    $("micBtn").classList.remove("listening"); $("micBtn").textContent = "🎤"; rec = null;
+    if (heard) { $("q").value = heard; find(); }
+  };
+  try {
+    rec.start();
+    $("micBtn").classList.add("listening"); $("micBtn").textContent = "⏹";
+    toast("말씀하세요… (끝나면 ⏹를 눌러도 돼요)");
+  } catch (e) { rec = null; toast("말로 찾기를 시작하지 못했어요. 다시 눌러 주세요."); }
+};
+
+/* ===== 안내 준비: 경로 받기, 출발 방향, 소리 선택 ===== */
+let cur = { place: null, steps: [], i: 0, bearing: null };
+async function prepare(place) {
+  $("msg").textContent = API_BASE ? "길을 찾는 중이에요…" : "";
+  try {
+    let data;
+    if (!API_BASE) data = { steps: place.steps, totalMinutes: place.minutes, totalMeters: place.meters, startBearing: place.startBearing };
+    else {
+      const from = origin || await getPosition().then(p => ({ x: p.lng, y: p.lat }));
+      data = await api("/walk", { sx: from.x, sy: from.y, ex: place.x, ey: place.y, name: place.name });
+    }
+    if (!data.steps || !data.steps.length) throw new Error("길을 찾지 못했어요.");
+    cur = { place, steps: data.steps, i: 0, bearing: data.startBearing ?? null };
+    $("msg").textContent = "";
+    $("readyDest").textContent = "🏁 " + place.name;
+    $("readyInfo").textContent = [data.totalMinutes ? `걸어서 약 ${data.totalMinutes}분` : "", distText(data.totalMeters)].filter(Boolean).join(" · ");
+    $("readyInfo").hidden = !$("readyInfo").textContent;
+    $("firstStep").textContent = "첫 안내: " + data.steps[0].text + " · " + data.steps[0].landmark;
+    resetDir();
+    drawSound();
+    show("ready");
+  } catch (e) { $("msg").textContent = e.message || "길을 찾지 못했어요. 잠시 뒤에 다시 해 주세요."; }
+}
+
+/* 나침반: 화살표가 위(↑)를 가리키면 그쪽으로 출발 */
+let heading = null, compassOn = false, rot = 0;
+function setRot(el, deg) {
+  const d = ((deg - rot) % 360 + 540) % 360 - 180; // 가장 짧게 돌기
+  rot += d; el.style.transform = `rotate(${rot}deg)`;
+}
+function resetDir() {
+  rot = 0; $("dirArrow").style.transform = ""; $("dirArrow").classList.remove("okdir");
+  if (cur.bearing == null) { $("dirText").textContent = "아래 첫 안내를 보고 출발하세요."; $("compassBtn").hidden = true; return; }
+  $("compassBtn").hidden = compassOn;
+  $("dirText").textContent = compassOn ? "휴대폰을 평평하게 들고 천천히 돌아 보세요." : "🧭 방향 찾기를 누르면 갈 방향을 알려 드려요.";
+  drawDir();
+}
+function drawDir() {
+  if (cur.bearing == null || heading == null || !$("ready").classList.contains("on")) return;
+  const rel = (cur.bearing - heading + 360) % 360;
+  setRot($("dirArrow"), rel);
+  const ok = rel < 25 || rel > 335;
+  $("dirArrow").classList.toggle("okdir", ok);
+  $("dirText").textContent = ok ? "✔ 이 방향이 맞아요! 앞으로 출발하세요." : rel < 180 ? "오른쪽으로 천천히 돌아 주세요 ↻" : "왼쪽으로 천천히 돌아 주세요 ↺";
+}
+function onOrient(e) {
+  let h = null;
+  if (typeof e.webkitCompassHeading === "number") h = e.webkitCompassHeading;       // 아이폰
+  else if (e.absolute && typeof e.alpha === "number") h = 360 - e.alpha;           // 안드로이드
+  if (h == null) return;
+  const so = (screen.orientation && screen.orientation.angle) || 0;
+  heading = (h + so + 360) % 360;
+  drawDir();
+}
+async function startCompass() {
+  try {
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+      if (await DeviceOrientationEvent.requestPermission() !== "granted") throw new Error();
+    }
+  } catch (e) { $("dirText").textContent = "나침반을 쓸 수 없어요. 아래 첫 안내를 보고 출발하세요."; return; }
+  if (!compassOn) {
+    window.addEventListener("ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation", onOrient);
+    compassOn = true;
+  }
+  $("compassBtn").hidden = true;
+  $("dirText").textContent = "휴대폰을 평평하게 들고 천천히 돌아 보세요.";
+  setTimeout(() => { if (heading == null && $("ready").classList.contains("on")) $("dirText").textContent = "이 휴대폰은 나침반이 안 돼요. 아래 첫 안내를 보고 출발하세요."; }, 3000);
+}
+$("compassBtn").onclick = startCompass;
+
+/* 소리: 기본은 '소리 없이'. 고른 것은 기억해요. */
+function soundOn() { return load("sound", false) === true; }
+function drawSound() {
+  $("soundOn").classList.toggle("sel", soundOn());
+  $("soundOff").classList.toggle("sel", !soundOn());
+}
+$("soundOn").onclick = () => { save("sound", true); drawSound(); };
+$("soundOff").onclick = () => { save("sound", false); drawSound(); stopVoice(); };
+$("readyBack").onclick = () => show("home");
+$("goBtn").onclick = () => {
+  if (API_BASE) saveRecent(cur.place);
+  $("destName").textContent = "🏁 " + cur.place.name;
+  cur.i = 0;
+  show("guide"); draw();
+  if (soundOn()) speak();
 };
 
 /* ===== 안내 ===== */
-let cur = { place: null, steps: [], i: 0 };
-async function start(place) {
-  $("msg").textContent = API_BASE ? "길을 찾는 중이에요…" : "";
-  try {
-    const steps = await getRoute(place);
-    if (!steps || !steps.length) throw new Error("길을 찾지 못했어요.");
-    cur = { place, steps, i: 0 };
-    if (API_BASE) saveRecent(place);
-    $("msg").textContent = "";
-    $("destName").textContent = "🏁 " + place.name;
-    show("guide"); draw(); speak();
-  } catch (e) { $("msg").textContent = e.message || "길을 찾지 못했어요. 잠시 뒤에 다시 해 주세요."; }
-}
-function goHome() {
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
-  $("results").innerHTML = ""; $("q").value = "";
-  renderPlaces(); show("home");
-}
 function draw() {
   const s = cur.steps[cur.i], n = cur.steps.length;
   $("stepNo").textContent = `${cur.i + 1} / ${n}`;
   $("bar").style.width = `${((cur.i + 1) / n) * 100}%`;
   $("arrow").textContent = ARROWS[s.turn] || "↑";
   $("act").textContent = s.text;
-  $("mark").innerHTML = "";
-  const m = document.createElement("div"); m.textContent = s.landmark;
-  $("mark").appendChild(m);
+  $("mark").textContent = s.landmark;
   $("prevBtn").disabled = cur.i === 0;
   $("prevBtn").style.opacity = cur.i === 0 ? .4 : 1;
   $("nextBtn").textContent = cur.i === n - 1 ? "도착했어요 ✔" : "다음 ▶";
 }
 function speak() {
-  if (!("speechSynthesis" in window)) return;
+  if (!("speechSynthesis" in window)) { toast("이 휴대폰은 소리 안내가 안 돼요."); return; }
   const s = cur.steps[cur.i];
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(`${s.text}. ${s.landmark}.`);
@@ -333,25 +514,30 @@ function speak() {
 }
 $("speakBtn").onclick = speak;
 $("nextBtn").onclick = () => {
-  if (cur.i < cur.steps.length - 1) { cur.i++; draw(); speak(); }
-  else { $("arriveText").textContent = cur.place.name + "에 도착했어요"; show("arrive"); if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+  if (cur.i < cur.steps.length - 1) { cur.i++; draw(); if (soundOn()) speak(); }
+  else { stopVoice(); $("arriveText").textContent = cur.place.name + "에 도착했어요"; show("arrive"); }
 };
-$("prevBtn").onclick = () => { if (cur.i > 0) { cur.i--; draw(); speak(); } };
+$("prevBtn").onclick = () => { if (cur.i > 0) { cur.i--; draw(); if (soundOn()) speak(); } };
+function goHome() {
+  stopVoice();
+  $("results").innerHTML = ""; $("q").value = ""; $("msg").textContent = "";
+  renderPlaces(); show("home");
+}
 $("stopBtn").onclick = goHome;
 $("homeBtn").onclick = goHome;
 
 // "이 건물이 안 보여요" 제보: 지금은 휴대폰 안에만 저장 (나중에 중간 서버로 보냄)
 $("reportBtn").onclick = () => {
   const s = cur.steps[cur.i];
-  try {
-    const list = JSON.parse(localStorage.getItem("reports") || "[]");
-    list.push({ place: cur.place.id || cur.place.name, step: cur.i, landmark: s.landmark, at: new Date().toISOString() });
-    localStorage.setItem("reports", JSON.stringify(list));
-  } catch (e) { /* 저장이 막힌 환경에서는 건너뛰어요 */ }
+  const list = load("reports", []);
+  list.push({ place: cur.place.id || cur.place.name, step: cur.i, landmark: s.landmark, at: new Date().toISOString() });
+  save("reports", list);
   toast("알려 주셔서 고마워요. 방향과 거리를 보고 가세요.");
 };
 
 renderPlaces();
+useHere();
+}
 </script>
 </body>
 </html>
