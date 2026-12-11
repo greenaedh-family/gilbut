@@ -73,6 +73,9 @@
   .pick-map, .map-box { position: absolute; inset: 0; background: #E9EEF2; }
   .center-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); z-index: 3; pointer-events: none; font-size: 44px; line-height: 1; filter: drop-shadow(0 3px 2px rgba(0,0,0,.25)); }
   .sugg { position: absolute; inset: 0 0 auto 0; max-height: 100%; overflow-y: auto; background: var(--white); z-index: 5; }
+  .pick-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 4px; font-size: 17px; font-weight: 800; color: var(--sub, #555); }
+  .pick-head button { font-size: 15px; color: #777; padding: 8px 0 8px 12px; min-height: 40px; }
+  .pick-head + .item { border-top: 1px solid var(--line); }
   .quick { position: absolute; left: 12px; top: 12px; z-index: 3; }
   .pick-card { z-index: 4; }
   .pick-card b { display: block; font-size: 23px; font-weight: 800; }
@@ -189,6 +192,14 @@
   .map-btns { position: absolute; right: 10px; top: 10px; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
   .map-btns .iconbtn, .me-btn { background: var(--white); box-shadow: 0 2px 8px rgba(0,0,0,.18); }
   .me-btn { position: absolute; right: 10px; bottom: 12px; z-index: 3; }
+  /* 지도 돌리기(진행 방향이 위): 지도 칸을 대각선 길이만큼 크게 만들어 통째로 돌리고, 글자 이름표는 반대로 돌려 바로 보이게 해요. */
+  .rot-btn { position: absolute; right: 10px; bottom: 74px; z-index: 3; background: var(--white); box-shadow: 0 2px 8px rgba(0,0,0,.18); font-weight: 900; color: var(--red); }
+  .rot-btn span { display: inline-block; transition: transform .25s ease-out; }
+  .rot-btn.on { background: var(--blue); color: #fff; }
+  .guide-map { overflow: hidden; }
+  .guide-map.rot .map-box { inset: auto; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)); transition: transform .3s linear; }
+  .guide-map.rot .tag { transform: rotate(calc(-1 * var(--rot, 0deg))); }
+  @media (prefers-reduced-motion: reduce) { .guide-map.rot .map-box, .rot-btn span { transition: none; } }
   .bigarrow { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 120px; color: var(--sub); }
   .gbar { display: flex; align-items: center; gap: 10px; background: var(--white); padding: 12px 14px; border-top: 1px solid var(--line); }
   .gbar .rem { flex: 1; font-size: 17px; color: var(--sub); line-height: 1.3; }
@@ -351,6 +362,7 @@
       <button class="iconbtn" id="compassBtn" type="button" aria-label="나침반 켜기" hidden>🧭</button>
     </div>
     <button class="iconbtn me-btn" id="meBtn" type="button" aria-label="내 위치로">◎</button>
+    <button class="iconbtn rot-btn" id="rotBtn" type="button" aria-label="지도를 내가 보는 방향으로 돌리기"><span>N</span></button>
   </div>
   <div class="gbar safe-bot">
     <div class="rem"><b id="remMain">-</b><span id="remSub"></span></div>
@@ -420,7 +432,7 @@ const HERE = { here: true, name: "현재 위치" };
 /* ===== 상태 ===== */
 let origin = HERE, dest = null, hereText = "";
 let lastPos = null, posAcc = null, watchId = null;
-let heading = null, compassOn = false;
+let heading = null, compassOn = false, rotOn = false, rotDeg = 0;   // rotOn: 지도를 내 방향으로 돌리는 중
 let cur = { from: null, to: null, steps: [], i: 0, bearing: null, path: [], minutes: null, meters: null };
 let pickFor = "to", pickSel = null, pickMoved = false, geoTimer = null;
 let kakaoReady = null;
@@ -559,6 +571,7 @@ async function openPicker(which, fromPreview) {
   $("pickOk").textContent = which === "from" ? "출발지로 설정" : "도착지로 설정";
   $("pickList").hidden = true; $("pickCard").hidden = true;
   show("picker");
+  showRecentPicks();
   setTimeout(() => $("pickInput").focus(), 50);
   const base = (which === "from" ? origin : dest);
   const center = base && !base.here && base.x ? base : (lastPos ? { x: lastPos.lng, y: lastPos.lat } : SEOUL);
@@ -601,11 +614,31 @@ async function searchPlaces(q, size) {
   if (lastPos) Object.assign(params, { x: lastPos.lng, y: lastPos.lat });
   return (await api("/search", params)).places;
 }
+// 최근 검색 기록: 검색창에서 고른 장소(출발·도착 모두) 최대 8개. 글자를 넣기 전에 보여 줘요.
+function savePick(p) {
+  if (!API_BASE || !p || p.here || !p.x) return;
+  const list = load("picks", []).filter(r => r.name !== p.name);
+  list.unshift({ name: p.name, address: p.address || "", x: p.x, y: p.y });
+  save("picks", list.slice(0, 8));
+}
+function showRecentPicks() {
+  if (!API_BASE) { $("pickList").hidden = true; return; }
+  const seen = new Set();
+  const list = [...load("picks", []), ...load("recent", [])].filter(p => p.x && !seen.has(p.name) && seen.add(p.name)).slice(0, 8);
+  $("pickList").innerHTML = "";
+  if (!list.length) { $("pickList").hidden = true; return; }
+  const head = document.createElement("div"); head.className = "pick-head";
+  head.innerHTML = `<span>최근 검색</span><button type="button">기록 지우기</button>`;
+  head.querySelector("button").onclick = () => { save("picks", []); save("recent", []); $("pickList").hidden = true; renderHome(); };
+  $("pickList").appendChild(head);
+  list.forEach(p => $("pickList").appendChild(itemEl("🕘", p.name, p.address, () => choosePick(p))));
+  $("pickList").hidden = false;
+}
 let suggSeq = 0, suggTimer = null;
 function runSuggest() {
   clearTimeout(suggTimer);
   const q = $("pickInput").value.trim();
-  if (!q) { $("pickList").hidden = true; return; }
+  if (!q) { ++suggSeq; showRecentPicks(); return; }
   suggTimer = setTimeout(async () => {
     const my = ++suggSeq;
     let list = [];
@@ -635,6 +668,7 @@ $("pickOk").onclick = () => {
   if (!pickSel) return;
   const p = { name: pickSel.name, address: pickSel.address || "", x: pickSel.x, y: pickSel.y, id: pickSel.id };
   if (pickSel.steps) Object.assign(p, pickSel);  // 연습용 장소
+  savePick(p);
   if (pickFor === "from") origin = p; else dest = p;
   show("home"); renderHome();
   if (origin && dest) goPreview();
@@ -749,7 +783,7 @@ function useRoute(data) {
   $("pvTime").textContent = minText(data.totalMinutes);
   const extra = cur.mode === "transit"
     ? [data.transfers ? `환승 ${data.transfers}회` : "환승 없음", data.fare ? `${data.fare.toLocaleString()}원` : "", `걷기 ${distText(data.walkMeters)}`]
-    : [distText(data.totalMeters)];
+    : [distText(data.totalMeters), data.mode === "short" ? "짧은 길" : data.mode === "comfort" ? "편한 길" : "", data.crossings != null ? (data.crossings ? `길 건너기 ${data.crossings}번` : "길 안 건너요") : ""];
   $("pvArrive").textContent = data.totalMinutes ? `도착 ${clock(data.totalMinutes)}` : "";
   $("pvDist").textContent = extra.filter(Boolean).join(" · ");
   $("pvOther").hidden = !(cur.mode === "transit" && cur.routes && cur.routes.length > 1);
@@ -763,7 +797,7 @@ function useRoute(data) {
     if (cur.mode === "transit") { ic.textContent = isRide(s) ? ARROWS[s.turn] : "🚶"; ic.className = s.mode; }
     else ic.textContent = n + 1;
     li.querySelector("div div").textContent = s.text + (isRide(s) ? ` · ${s.stopCount}정거장` : "");
-    li.querySelector("small").textContent = s.landmark + (s.minutes ? ` · 약 ${s.minutes}분` : "");
+    li.querySelector("small").textContent = s.landmark + (s.minutes ? ` · 약 ${s.minutes}분` : "") + (s.note ? ` · ⚠ ${s.note}` : "");
     if (isRide(s) && firstRide) {   // 첫 번째로 탈 버스·지하철만 실시간 도착 정보를 붙여요
       firstRide = false;
       const arr = document.createElement("span"); arr.className = "arr"; arr.hidden = true;
@@ -977,6 +1011,7 @@ function startGuide(restored) {
   if (!restored) { saveRecent(dest && !dest.here ? cur.to : null); cur.i = 0; }
   follow = true; wasOff = false; lastAdvance = Date.now();
   show("guide");
+  if (API_BASE && load("rotMap", false) !== rotOn) setMapRot(load("rotMap", false), true);   // 지난번에 고른 지도 방향 그대로
   drawStep();
   if (API_BASE) startTracking();
   stopPvArr();
@@ -994,7 +1029,7 @@ function stepTarget() {
 function drawStep() {
   const s = cur.steps[cur.i];
   $("bnAct").textContent = s.text;
-  $("bnMark").textContent = s.landmark;
+  $("bnMark").textContent = s.landmark + (s.note ? ` · ⚠ ${s.note}` : "");
   $("bnDist").textContent = s.turn === "arrive" ? "도착 근처" : isRide(s) ? `${s.stopCount}정거장` : (s.meters >= 10 ? distText(s.meters) : "");
   $("compass").textContent = ARROWS[s.turn] || "↑"; clearRot($("compass"));
   $("banner").className = "banner" + (isRide(s) ? " ride" : "");
@@ -1022,7 +1057,7 @@ function speak() {
   if (!("speechSynthesis" in window)) return;
   const s = cur.steps[cur.i];
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(`${s.text}. ${s.landmark}.`);
+  const u = new SpeechSynthesisUtterance(`${s.text}. ${s.landmark}.${s.note ? " " + s.note + "." : ""}`);
   u.lang = "ko-KR"; u.rate = 0.9;
   speechSynthesis.speak(u);
 }
@@ -1104,6 +1139,7 @@ async function drawGuideMap() {
   const m = await ensureMap("guideMap", "guideNote", { x: cur.path[0][0], y: cur.path[0][1] });
   if (!m) { $("guideNote").hidden = false; return; }
   if (!m._wired) { m._wired = true; kakao.maps.event.addListener(m, "dragstart", () => { follow = false; }); }
+  if (rotOn) { m.setDraggable(false); sizeRotBox(); applyRot(); }
   if (routeDrawnFor !== cur.path) { guideObjs.forEach(o => o.setMap(null)); guideObjs = drawRoute(m); routeDrawnFor = cur.path; }
   m.setLevel(2);
   drawStepOnMap(); drawMe();
@@ -1137,6 +1173,39 @@ function drawHeading() {
   meEl.classList.toggle("nohead", heading == null);
   if (heading != null) meEl.style.transform = `rotate(${heading}deg)`;
 }
+/* 지도 돌리기: 카카오·네이버 지도 앱처럼 [N] 버튼을 누르면 내가 보는 방향이 위로 오게 지도를 돌려요. 한 번 더 누르면 북쪽이 위로.
+   카카오 지도(웹)에는 돌리기 기능이 없어서 지도 칸을 화면에서 통째로 돌려요. 돌린 동안은 손으로 끌기를 막고 내 위치를 따라가요. */
+function sizeRotBox() {
+  const box = $("guideMap"), wrap = box.parentElement;
+  if (!rotOn) { box.style.width = box.style.height = ""; }
+  else { const d = Math.ceil(Math.hypot(wrap.clientWidth, wrap.clientHeight)); box.style.width = box.style.height = d + "px"; }
+  const m = maps.guideMap;
+  if (m) { m.relayout(); if (lastPos) m.setCenter(LL(lastPos.lng, lastPos.lat)); }
+}
+function applyRot() {
+  const wrap = $("guideMap").parentElement;
+  if (rotOn && heading != null) {
+    let d = (-heading - rotDeg) % 360; if (d > 180) d -= 360; if (d < -180) d += 360;   // 359°→1° 처럼 넘어갈 때 한 바퀴 돌지 않게
+    if (Math.abs(d) >= 2) rotDeg += d;
+  } else if (!rotOn) rotDeg = 0;
+  wrap.style.setProperty("--rot", rotDeg + "deg");
+  $("rotBtn").querySelector("span").style.transform = `rotate(${rotOn ? rotDeg : 0}deg)`;
+}
+async function setMapRot(on, quiet) {
+  if (on && !compassOn && !quiet) await startCompass();
+  if (on && !compassOn && !quiet) return;   // 나침반을 못 쓰면 돌리지 않아요
+  rotOn = on; if (!quiet) save("rotMap", on);
+  $("guideMap").parentElement.classList.toggle("rot", on);
+  $("rotBtn").classList.toggle("on", on);
+  $("rotBtn").setAttribute("aria-label", on ? "북쪽이 위로 오게 되돌리기" : "지도를 내가 보는 방향으로 돌리기");
+  const m = maps.guideMap;
+  if (m) m.setDraggable(!on);
+  if (on) follow = true;
+  sizeRotBox(); applyRot();
+  if (on && !quiet) toast(heading == null ? "방향을 찾으면 지도가 돌아가요." : "지도가 내가 보는 방향으로 돌아가요.");
+}
+$("rotBtn").onclick = () => setMapRot(!rotOn);
+window.addEventListener("resize", () => { if (rotOn) sizeRotBox(); });
 $("meBtn").onclick = () => { follow = true; if (lastPos && maps.guideMap) maps.guideMap.panTo(LL(lastPos.lng, lastPos.lat)); else toast("내 위치를 찾는 중이에요."); };
 
 function startTracking() {
@@ -1236,7 +1305,7 @@ function onOrient(e) {
   else if (e.absolute && typeof e.alpha === "number") h = 360 - e.alpha;       // 안드로이드
   if (h == null) return;
   heading = (h + ((screen.orientation && screen.orientation.angle) || 0) + 360) % 360;
-  drawDir(); drawHeading(); liveGuide();
+  drawDir(); drawHeading(); liveGuide(); if (rotOn) applyRot();
 }
 let compassAsking = false;
 async function startCompass() {
