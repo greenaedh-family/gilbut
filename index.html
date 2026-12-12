@@ -502,13 +502,18 @@ async function api(path, params) {
   return data;
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-12.2";
+const APP_VER = "2026-12-12.4";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
+// 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
+//   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
+let tripId = null, tripRouted = false, tripDest = "";
+function rid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12); }
+function newTrip() { tripId = rid(); tripRouted = false; tripDest = ""; }
 function track(type, d) {
   if (!API_BASE) return;
   try {
-    const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
-    fetch(`${API_BASE}/event`, { method: "POST", body: JSON.stringify({ type, id, v: APP_VER, ...d }), headers: { "Content-Type": "text/plain" }, keepalive: true }).catch(() => {});
+    const id = rid();
+    fetch(`${API_BASE}/event`, { method: "POST", body: JSON.stringify({ type, id, v: APP_VER, trip_id: tripId, ...d }), headers: { "Content-Type": "text/plain" }, keepalive: true }).catch(() => {});
   } catch (e) {}
 }
 // 출발·도착을 어떻게 골랐는지, 그리고 '직접 입력한 말'(검색했을 때만)
@@ -671,6 +676,8 @@ function choosePick(p, via) {
   const n = $("pickList").querySelectorAll(".item").length;
   $("pickInput").value = p.name; $("pickInput").blur(); $("pickList").hidden = true;
   via = via || "search";
+  // 이미 길을 찾은 나들이에서 도착지를 새로 고르면 새 나들이예요.
+  if (!tripId || (pickFor === "to" && tripRouted && p.name !== tripDest)) newTrip();
   if (via === "search") trackSearch(typed, "ok", n);
   showPickCard({ ...p, via, q: via === "search" ? typed : "", foundAt: via === "recent" ? (p.t || null) : Date.now() });
   if (maps.pickMap && p.x) { maps.pickMap.setCenter(LL(p.x, p.y)); maps.pickMap.setLevel(3); }
@@ -765,18 +772,29 @@ async function nearSearch(nq, my) {
   return nearList(top, top.name, nq.target, my);
 }
 
-let suggSeq = 0, suggTimer = null;
+// 자동 완성: 글자를 칠 때마다 바로(0.12초) 찾고, 치는 중에도 가장 최근에 받은 결과를 보여 줘요(2026-12-12 사용자 요청).
+let suggSeq = 0, suggTimer = null, suggShown = 0;
 function runSuggest() {
   clearTimeout(suggTimer);
   const q = $("pickInput").value.trim();
-  if (!q) { ++suggSeq; showRecentPicks(); return; }
+  if (!q) { ++suggSeq; suggShown = suggSeq; showRecentPicks(); return; }
+  // 목록이 비어 있으면 바로 '찾는 중'을 보여 줘요(그사이 다른 것을 누르지 않게).
+  const box = $("pickList");
+  if (box.hidden || box.querySelector(".pick-head") || !box.querySelector(".item")) {
+    box.innerHTML = ""; box.appendChild(itemEl("⏳", "찾는 중이에요…", "", () => {})); box.hidden = false; $("pickCard").hidden = true;
+  }
   suggTimer = setTimeout(async () => {
     const my = ++suggSeq;
     const nq = API_BASE ? parseNear(q) : null;
-    if (nq) { await nearSearch(nq, my); return; }
+    if (nq) { suggShown = my; await nearSearch(nq, my); return; }
     let list = [];
     try { list = await searchPlaces(q, 8); } catch (e) { list = []; }
-    if (my !== suggSeq || $("pickInput").value.trim() !== q) return;
+    // 더 새로 친 글자의 결과가 이미 나왔으면 버려요. 아직이면 지금 결과라도 보여 줘요.
+    if (my < suggShown) return;
+    const now = $("pickInput").value.trim();
+    if (!now) return;
+    if (!list.length && now !== q) return;   // 치는 중 '없어요'는 보여 주지 않아요
+    suggShown = my;
     $("pickList").innerHTML = "";
     if (!list.length) { $("pickList").appendChild(itemEl("🔍", "찾는 곳이 없어요", "다른 이름이나 주소로 찾아 주세요", () => {})); if (q !== lastEmptyQ) { lastEmptyQ = q; trackSearch(q, "empty", 0); } }
     list.forEach(p => {
@@ -784,7 +802,7 @@ function runSuggest() {
       $("pickList").appendChild(itemEl(p.category === "주소" ? "🏠" : "📍", p.name, sub, () => choosePick(p)));
     });
     $("pickList").hidden = false; $("pickCard").hidden = true;
-  }, 280);
+  }, 120);
 }
 $("pickInput").addEventListener("input", runSuggest);
 window.__parseNear = parseNear;   // 테스트용
@@ -850,6 +868,8 @@ $("soundBtn").onclick = toggleSound;
 async function goPreview(fixed, ri) {
   if (!origin || !dest) return false;
   const my = ++routeSeq;   // 출발·도착을 또 바꾸면 이전 요청 결과는 버려요
+  if (!tripId || (tripRouted && placeLabel(dest) !== tripDest)) newTrip();
+  tripDest = placeLabel(dest);
   show("preview");
   $("pvFrom").textContent = placeLabel(origin); $("pvTo").textContent = placeLabel(dest);
   drawSound();
@@ -895,6 +915,7 @@ async function loadRoute(ri, direct) {
       if (my !== routeSeq) return false;
       if (!data.steps || !data.steps.length) throw new Error("길을 찾지 못했어요.");
       showDetail(); useRoute(data);
+      tripRouted = true;
       track("route", { mode: "walk", result: "ok", dist_m: data.totalMeters, minutes: data.totalMinutes, extra: { pref: walkPref() } });
       if (data.totalMinutes > 25) { $("pvHint").textContent = "걷기에는 조금 멀어요. 🚌 대중교통도 눌러 보세요."; $("pvHint").hidden = false; }
     } else {
@@ -903,6 +924,7 @@ async function loadRoute(ri, direct) {
       if (my !== routeSeq) return false;
       cur.routes = data.routes || [];
       if (!cur.routes.length) throw new Error("대중교통 경로가 없어요.");
+      tripRouted = true;
       track("route", { mode: "transit", result: "ok", n_results: cur.routes.length, minutes: cur.routes[0].totalMinutes });
       if (!direct && cur.routes.length > 1) showChoose();
       else pickRoute(Math.min(ri, cur.routes.length - 1));
@@ -1498,6 +1520,7 @@ $("compassBtn").onclick = startCompass;
 /* ===== 5. 도착 · 종료 ===== */
 function arrive() {
   if (guiding) { track("arrive", { mode: cur.mode, minutes: Math.round((Date.now() - guideAt) / 60000) }); guiding = false; }
+  tripId = null;
   stopVoice(); stopTracking(); clearTrip(); modalOpen = false; $("startModal").hidden = true;
   $("arriveName").textContent = cur.to ? cur.to.name : "";
   show("arrive");
@@ -1505,6 +1528,7 @@ function arrive() {
 }
 function endTrip() {
   if (guiding) { track("guide_end", { mode: cur.mode, result: "stopped", minutes: Math.round((Date.now() - guideAt) / 60000), extra: { step: cur.i, steps: cur.steps.length } }); guiding = false; }
+  tripId = null;
   stopVoice(); stopTracking(); clearTrip(); modalOpen = false; $("startModal").hidden = true;
   dest = null; origin = HERE;
   show("home"); renderHome(); locateHere();
@@ -1521,7 +1545,7 @@ $("backTripBtn").onclick = () => {
    경로 자체는 저장하지 않고(카카오 정책) 출발·도착 좌표, 단계, 화면만 이 탭에 기억해요. */
 function saveTrip(screen) {
   if (!API_BASE) return;
-  try { sessionStorage.setItem("trip", JSON.stringify({ from: cur.from, to: cur.to, i: cur.i, mode: cur.mode, ri: cur.ri, screen, at: Date.now() })); } catch (e) {}
+  try { sessionStorage.setItem("trip", JSON.stringify({ from: cur.from, to: cur.to, i: cur.i, mode: cur.mode, ri: cur.ri, screen, at: Date.now(), trip: tripId })); } catch (e) {}
 }
 function clearTrip() { try { sessionStorage.removeItem("trip"); } catch (e) {} }
 async function restoreTrip() {
@@ -1530,6 +1554,7 @@ async function restoreTrip() {
   try { t = JSON.parse(sessionStorage.getItem("trip") || "null"); } catch (e) {}
   if (!t || !t.from || !t.to || Date.now() - t.at > 6 * 3600 * 1000) return;
   origin = t.from.name === "현재 위치" ? HERE : t.from; dest = t.to;
+  tripId = t.trip || null; tripDest = placeLabel(dest); tripRouted = !!tripId;
   planMode = t.mode === "transit" ? "transit" : "walk";
   const ok = await goPreview({ from: t.from, to: t.to }, t.ri || 0);
   if (!ok) { clearTrip(); return; }
