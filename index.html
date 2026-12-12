@@ -56,7 +56,44 @@
   .field b { display: block; font-size: 22px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .field small { display: block; font-size: 15px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .field.empty b { color: var(--hint); font-weight: 600; }
-  .swap { width: 56px; border-left: 1px solid var(--line); font-size: 24px; color: var(--sub); }
+  .swap { width: 66px; border-left: 1px solid var(--line); color: var(--sub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .swap-ic { font-size: 24px; line-height: 1; }
+  .swap-t { font-size: 14px; font-weight: 800; }
+  .tag { flex: none; color: #fff; font-size: 14px; font-weight: 800; border-radius: 8px; padding: 3px 8px; line-height: 1.3; }
+  .tag.from { background: var(--green); }
+  .tag.to { background: var(--red); }
+  .pvrow .tag { font-size: 12px; padding: 1px 6px; border-radius: 6px; }
+  #toField.nudge { animation: nudge 1.8s ease-in-out infinite; }
+  @keyframes nudge { 0%, 100% { box-shadow: inset 0 0 0 0 rgba(240,68,82,0); } 50% { box-shadow: inset 0 0 0 3px rgba(240,68,82,.55); } }
+  .route-fields.swapped #fromField { animation: fromDown .45s ease-out; }
+  .route-fields.swapped #toField { animation: toUp .45s ease-out; }
+  @keyframes fromDown { from { transform: translateY(70px); opacity: .4; } to { transform: none; opacity: 1; } }
+  @keyframes toUp { from { transform: translateY(-70px); opacity: .4; } to { transform: none; opacity: 1; } }
+  .splash { position: fixed; inset: 0; z-index: 90; background: linear-gradient(160deg, #03C75A, #02A94B); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer;
+    animation: splashOut .4s ease-in 2.6s forwards; }
+  .splash.out { animation: splashOut .4s ease-in forwards; }
+  @keyframes splashOut { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+  .splash-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  .splash-ic { font-size: 76px; line-height: 1; margin-bottom: 8px; }
+  .splash-name { font-size: 52px; font-weight: 900; letter-spacing: -1px; }
+  .splash-tag { font-size: 22px; font-weight: 700; opacity: .95; }
+  .splash-foot { font-size: 16px; opacity: .85; padding-top: 8px; }
+  .intro-links { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+  .pick-ex { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: var(--white); border-bottom: 1px solid var(--line); }   /* 옆으로 밀어야 보이면 어르신이 모르셔서 줄을 바꿔요 */
+  .pick-ex > span { flex: none; font-size: 15px; font-weight: 700; color: var(--sub); }
+  .pick-ex .chip { flex: none; min-height: 42px; font-size: 16px; color: var(--ink); }
+  .coach { position: fixed; inset: 0; z-index: 70; }
+  .coach-hole { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(15,18,24,.7); outline: 3px solid #FFD43B; pointer-events: none; transition: left .25s, top .25s, width .25s, height .25s; }
+  .coach.nohole { background: rgba(15,18,24,.45); }
+  .coach-bub { position: fixed; left: 16px; right: 16px; max-width: 528px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 14px 18px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  .coach-step { font-size: 15px; font-weight: 800; color: var(--green-d); }
+  .coach-bub p { font-size: 20px; line-height: 1.5; margin: 6px 0 10px; word-break: keep-all; }
+  .coach-btns { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .coach-skip { font-size: 16px; color: var(--sub); }
+  .coach-tap { font-size: 17px; font-weight: 800; color: #E8590C; }
+  .coach-next { min-height: 50px; padding: 0 22px; border-radius: 12px; background: var(--green); color: #fff; font-size: 19px; font-weight: 800; }
+  .tip { position: fixed; z-index: 55; left: 16px; right: 16px; max-width: 528px; margin: 0 auto; background: #1E1E23; color: #fff; border-radius: 14px; padding: 12px 44px 12px 14px; font-size: 17px; line-height: 1.45; box-shadow: 0 6px 18px rgba(0,0,0,.25); word-break: keep-all; }
+  .tip button { position: absolute; right: 6px; top: 6px; width: 36px; height: 36px; color: #fff; font-size: 18px; }
   .sec-title { margin: 20px 18px 8px; font-size: 17px; font-weight: 800; color: var(--sub); }
   .list { margin: 0 16px; background: var(--white); border-radius: 16px; overflow: hidden; }
   .item { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; min-height: 66px; }
@@ -293,6 +330,13 @@
 </head>
 <body>
 
+<!-- 0. 시작 화면(스플래시): 처음 2초, 그다음부터 1초. 누르면 바로 넘어가요. 그동안 뒤에서 위치를 찾아요.
+     스크립트가 멈춰도 3초 뒤엔 CSS만으로 사라져요. -->
+<div class="splash" id="splash" aria-label="시작 화면">
+  <div class="splash-mid"><div class="splash-ic">🧭</div><div class="splash-name" id="splashName">길벗</div><div class="splash-tag">어르신을 위한 쉬운 길 안내</div></div>
+  <div class="splash-foot safe-bot">걷기 · 버스 · 지하철 길 안내</div>
+</div>
+
 <!-- 1. 첫 화면: 출발지 · 도착지 -->
 <section class="screen on" id="home">
   <div class="safe-top"></div>
@@ -305,10 +349,10 @@
   </div>
   <div class="route-card">
     <div class="route-fields">
-      <button class="field" id="fromField" type="button"><span class="dot from"></span><span style="flex:1;min-width:0"><b id="fromName">현재 위치</b><small id="fromSub">위치 찾는 중…</small></span></button>
-      <button class="field empty" id="toField" type="button"><span class="dot to"></span><span style="flex:1;min-width:0"><b id="toName">도착지를 입력하세요</b><small id="toSub">눌러서 검색</small></span></button>
+      <button class="field" id="fromField" type="button"><span class="tag from">출발</span><span style="flex:1;min-width:0"><b id="fromName">현재 위치</b><small id="fromSub">위치 찾는 중…</small></span></button>
+      <button class="field empty" id="toField" type="button"><span class="tag to">도착</span><span style="flex:1;min-width:0"><b id="toName">어디로 가세요?</b><small id="toSub">👆 눌러서 찾기</small></span></button>
     </div>
-    <button class="swap" id="swapBtn" type="button" aria-label="출발지와 도착지 바꾸기">⇅</button>
+    <button class="swap" id="swapBtn" type="button" aria-label="출발지와 도착지 바꾸기"><span class="swap-ic">⇅</span><span class="swap-t">바꾸기</span></button>
   </div>
   <div class="msg" id="homeMsg" style="margin:4px 18px"></div>
   <div class="plan" id="planCard" hidden>
@@ -349,7 +393,7 @@
   <div class="sec-title" id="recentTitle">최근 간 곳</div>
   <div class="list" id="recentList"></div>
   <p class="empty-note" id="recentEmpty">다녀온 곳이 여기에 모여요.</p>
-  <button class="linkbtn intro-link" id="introAgain" type="button">길벗 이야기 다시 보기</button>
+  <div class="intro-links"><button class="linkbtn intro-link" id="tourAgain" type="button">사용법 다시 보기</button><button class="linkbtn intro-link" id="introAgain" type="button">길벗 이야기 다시 보기</button></div>
   <p class="data-note" id="dataNote">길벗을 더 좋게 만들려고 검색어와 이용 기록(운영체제·대략적인 지역)을 모아요. 정확한 위치와 이름은 모으지 않아요.</p>
 </section>
 
@@ -361,6 +405,7 @@
     <input id="pickInput" type="search" autocomplete="off" placeholder="도착지 검색" aria-label="장소 검색">
     <button class="iconbtn" id="micBtn" type="button" aria-label="말로 찾기">🎤</button>
   </div>
+  <div class="pick-ex" id="pickEx" hidden><span>예시</span><button class="chip" type="button">서울역</button><button class="chip" type="button">가까운 병원</button><button class="chip" type="button">어린이대공원 근처 본죽</button></div>
   <div class="pick-body">
     <div class="pick-map" id="pickMap"></div>
     <div class="center-pin" id="centerPin" aria-hidden="true">📍</div>
@@ -381,8 +426,8 @@
   <div class="prev-head">
     <button class="iconbtn" id="prevBack" type="button" aria-label="뒤로">←</button>
     <div class="ft">
-      <button class="pvrow" id="pvFromRow" type="button" aria-label="출발지 바꾸기"><span class="dot from"></span><span class="nm" id="pvFrom"></span><span class="chg">바꾸기</span></button>
-      <button class="pvrow" id="pvToRow" type="button" aria-label="도착지 바꾸기" style="font-weight:800"><span class="dot to"></span><span class="nm" id="pvTo"></span><span class="chg">바꾸기</span></button>
+      <button class="pvrow" id="pvFromRow" type="button" aria-label="출발지 바꾸기"><span class="tag from">출발</span><span class="nm" id="pvFrom"></span><span class="chg">바꾸기</span></button>
+      <button class="pvrow" id="pvToRow" type="button" aria-label="도착지 바꾸기" style="font-weight:800"><span class="tag to">도착</span><span class="nm" id="pvTo"></span><span class="chg">바꾸기</span></button>
     </div>
   </div>
   <div class="tabs-wrap">
@@ -501,6 +546,22 @@
 
 <div class="toast" id="toast"></div>
 
+<!-- 처음 사용법: 따라 하며 배우기 (밝은 곳만 보이고, 말풍선으로 안내) -->
+<div class="coach" id="coach" hidden role="dialog" aria-modal="true" aria-label="사용법 안내">
+  <div class="coach-hole" id="coachHole"></div>
+  <div class="coach-bub" id="coachBub">
+    <div class="coach-step" id="coachStep"></div>
+    <p id="coachText"></p>
+    <div class="coach-btns">
+      <button class="linkbtn coach-skip" id="coachSkip" type="button">건너뛰기</button>
+      <span class="coach-tap" id="coachTap" hidden>👆 밝은 곳을 눌러 보세요</span>
+      <button class="coach-next" id="coachNext" type="button">다음</button>
+    </div>
+  </div>
+</div>
+<!-- 상황별 도움말: 처음 한 번만, 화면을 막지 않는 작은 말풍선 -->
+<div class="tip" id="tip" hidden role="status"><span id="tipText"></span><button id="tipX" type="button" aria-label="도움말 닫기">✕</button></div>
+
 <script>
 {
 /* ===== 설정 =====
@@ -545,7 +606,7 @@ let planMode = "walk", routeSeq = 0;   // 미리보기 탭: walk(도보) | trans
 
 /* ===== 공통 ===== */
 const $ = id => document.getElementById(id);
-function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); window.scrollTo(0, 0); }
+function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); window.scrollTo(0, 0); $("tip").hidden = true; }
 function toast(t) {
   const el = $("toast"); el.textContent = t; el.classList.add("on");
   clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), Math.max(2600, t.length * 90));
@@ -565,7 +626,7 @@ async function api(path, params) {
   return data;
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-12.5";
+const APP_VER = "2026-12-12.6";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -661,12 +722,12 @@ async function checkLocPermission() {
 // 처음 한 번은 위치를 묻기 전에 '허용을 눌러 주세요'를 먼저 보여 줘요(실수로 '거부'를 누르지 않게).
 // 이미 허용됐거나 거부된 휴대폰, 연습 모드는 건너뛰어요.
 async function startLocate() {
-  if (!API_BASE || !canStore || load("locAsked", false)) return locateHere();
+  if (!API_BASE || !canStore || load("locAsked", false)) { maybeTour(); return locateHere(); }
   let st = "";
   try { if (navigator.permissions && navigator.permissions.query) st = (await navigator.permissions.query({ name: "geolocation" })).state; } catch (e) {}
-  if (st === "granted" || st === "denied") { save("locAsked", true); return locateHere(); }
-  locAsk.hidden = false;
-  locAskOk.onclick = () => { locAsk.hidden = true; save("locAsked", true); locateHere(); };
+  if (st === "granted" || st === "denied") { save("locAsked", true); maybeTour(); return locateHere(); }
+  $("locAsk").hidden = false;
+  $("locAskOk").onclick = () => { $("locAsk").hidden = true; save("locAsked", true); maybeTour(); locateHere(); };
 }
 function getPosition() {
   return new Promise((ok, fail) => navigator.geolocation
@@ -726,12 +787,13 @@ async function ensureMap(id, noteId, center) {
 if (API_BASE) $("demoNote").hidden = true; else $("dataNote").hidden = true;
 function placeLabel(p) { return p && p.here ? "현재 위치" : (p ? p.name : ""); }
 function renderHome() {
-  $("fromName").textContent = placeLabel(origin) || "출발지를 입력하세요";
-  $("fromSub").textContent = origin && origin.here ? (hereText || (API_BASE ? "위치 찾는 중…" : "연습 모드")) : (origin ? origin.address || "" : "눌러서 검색");
+  $("fromName").textContent = placeLabel(origin) || "어디서 출발하세요?";
+  $("fromSub").textContent = origin && origin.here ? (hereText || (API_BASE ? "위치 찾는 중…" : "연습 모드")) : (origin ? origin.address || "" : "👆 눌러서 찾기");
   $("fromField").classList.toggle("empty", !origin);
-  $("toName").textContent = placeLabel(dest) || "도착지를 입력하세요";
-  $("toSub").textContent = dest && dest.here ? (hereText || "") : (dest ? dest.address || "" : "눌러서 검색");
+  $("toName").textContent = placeLabel(dest) || "어디로 가세요?";
+  $("toSub").textContent = dest && dest.here ? (hereText || "") : (dest ? dest.address || "" : "👆 눌러서 찾기");
   $("toField").classList.toggle("empty", !dest);
+  $("toField").classList.toggle("nudge", !dest && !!origin);   // 비어 있으면 "여기부터 누르세요" 깜빡임
   const recent = API_BASE ? load("recent", []) : SAMPLE_PLACES;
   $("recentList").innerHTML = "";
   recent.forEach(p => $("recentList").appendChild(itemEl(API_BASE ? "🕘" : "📍", p.name, p.address, () => { dest = { ...p, src: "recent", foundAt: p.t || null }; renderHome(); goPreview(); })));
@@ -771,13 +833,19 @@ function saveRecent(p) {
 }
 $("fromField").onclick = () => openPicker("from");
 $("toField").onclick = () => openPicker("to");
-$("swapBtn").onclick = () => { [origin, dest] = [dest, origin]; renderHome(); if (origin && dest) goPreview(); };
+$("swapBtn").onclick = () => {
+  [origin, dest] = [dest, origin]; renderHome();
+  const f = $("fromField").parentNode; f.classList.remove("swapped"); void f.offsetWidth; f.classList.add("swapped");   // 위아래로 바뀌는 움직임
+  toast("출발과 도착을 바꿨어요.");
+  if (origin && dest) goPreview();
+};
 
 /* ===== 2. 장소 고르기 (검색바 + 핀 지도) ===== */
 let pickFromPreview = false;   // 미리보기 위 출발·도착 줄에서 열었으면 [←]로 미리보기에 돌아가요
 async function openPicker(which, fromPreview) {
   pickFor = which; pickSel = null; pickMoved = false; pickFromPreview = !!fromPreview;
   $("pickInput").value = ""; $("pickInput").placeholder = which === "from" ? "출발지 검색" : "도착지 검색";
+  $("pickEx").hidden = !API_BASE;
   $("pickOk").textContent = which === "from" ? "출발지로 설정" : "도착지로 설정";
   $("pickList").hidden = true; $("pickCard").hidden = true;
   show("picker");
@@ -966,6 +1034,7 @@ let suggSeq = 0, suggTimer = null, suggShown = 0;
 function runSuggest() {
   clearTimeout(suggTimer);
   const q = $("pickInput").value.trim();
+  $("pickEx").hidden = !!q || !API_BASE;   // 글자를 넣기 전에만 예시를 보여 줘요
   if (!q) { ++suggSeq; suggShown = suggSeq; showRecentPicks(); return; }
   // 목록이 비어 있으면 바로 '찾는 중'을 보여 줘요(그사이 다른 것을 누르지 않게).
   const box = $("pickList");
@@ -1159,7 +1228,7 @@ async function loadRoute(ri, direct) {
       else data = await api("/walk", { sx: cur.from.x, sy: cur.from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name, pref: walkPref() });
       if (my !== routeSeq) return false;
       if (!data.steps || !data.steps.length) throw new Error("길을 찾지 못했어요.");
-      showDetail(); useRoute(data);
+      showDetail(); useRoute(data); previewTip();
       tripRouted = true;
       track("route", { mode: "walk", result: "ok", dist_m: data.totalMeters, minutes: data.totalMinutes, extra: { pref: walkPref() } });
       if (data.totalMinutes > 25) { $("pvHint").textContent = "걷기에는 조금 멀어요. 🚌 대중교통도 눌러 보세요."; $("pvHint").hidden = false; }
@@ -1173,6 +1242,7 @@ async function loadRoute(ri, direct) {
       track("route", { mode: "transit", result: "ok", n_results: cur.routes.length, minutes: cur.routes[0].totalMinutes });
       if (!direct && cur.routes.length > 1) showChoose();
       else pickRoute(Math.min(ri, cur.routes.length - 1));
+      previewTip();
     }
     return true;
   } catch (e) {
@@ -1429,6 +1499,7 @@ function startGuide(restored) {
   if (restored) { guiding = true; guideAt = Date.now(); }
   follow = true; wasOff = false; lastAdvance = Date.now();
   show("guide");
+  showTip("guide", $("banner"), "화살표 쪽으로 걸으세요. 갈림길에 가까워지면 소리와 진동으로 알려 드려요.");
   // 지도 방향: 처음엔 '보는 방향'이 기본(2026-12-11 사용자 결정), 그다음부터는 지난번에 고른 대로
   if (API_BASE && load("rotMap", true) !== rotOn) setMapRot(load("rotMap", true), true);
   drawStep();
@@ -1836,6 +1907,92 @@ function closeIntro() {
 $("introNext").onclick = () => { if (introAt < INTRO.length - 1) { introAt++; drawIntro(); } else closeIntro(); };
 $("introSkip").onclick = closeIntro;
 $("introAgain").onclick = () => openIntro();
+
+/* ===== 시작 화면(스플래시) — 기획서 §22 ===== */
+const APP_NAME = "길벗";   // 이름이 정해지면 여기만 바꿔요
+$("splashName").textContent = APP_NAME;
+(() => {
+  const sp = $("splash");
+  if (window.__noSplash) { sp.remove(); return; }   // 시험용
+  const close = () => { if (!sp.isConnected) return; sp.classList.add("out"); setTimeout(() => sp.remove(), 450); };
+  sp.onclick = close;   // 누르면 바로 넘어가요
+  setTimeout(close, load("splashSeen", false) ? 1000 : 2000);
+  save("splashSeen", true);
+})();
+
+/* ===== 처음 사용법: 따라 하며 배우기 (기획서 §21) =====
+   실제 화면 위에서 설명할 곳만 밝게 보여 주고, 2·4단계는 직접 눌러 보게 해요. 언제든 건너뛸 수 있어요. */
+const TOUR = [
+  { el: "fromField", text: "여기는 <b>출발</b>하는 곳이에요.<br>지금 계신 곳이 저절로 들어가요." },
+  { el: "toField", text: "가고 싶은 곳을 여기에 넣어요.<br><b>직접 눌러 보세요!</b>", tap: true },
+  { el: "micBtn", text: "글자 대신 🎤를 누르고 <b>말로</b> 해도 돼요.<br>예: '서울역 근처 본죽'" },
+  { el: "pickEx", text: "예시를 하나 눌러서 연습해 보세요.", tap: true },
+  { el: null, last: true, text: "잘 하셨어요! 🎉<br>목록에서 장소를 누르고 <b>[도착지로 설정]</b>을 누르면 길을 알려 드려요." },
+];
+let tourAt = -1, tourTimer = null;
+function maybeTour() { if (API_BASE && canStore && !load("tourDone", false)) setTimeout(() => { if (tourAt < 0 && !load("tourDone", false)) startTour(); }, 500); }
+function startTour() {
+  show("home"); $("tip").hidden = true;
+  tourAt = 0; $("coach").hidden = false; drawTour();
+  clearInterval(tourTimer); tourTimer = setInterval(placeTour, 300);   // 위치 상자 등으로 칸이 움직여도 따라가요
+  track("tour_start");
+}
+function endTour(done) {
+  if (tourAt < 0) return;
+  track(done ? "tour_done" : "tour_skip", { extra: { step: tourAt + 1 } });
+  $("coach").hidden = true; clearInterval(tourTimer); save("tourDone", true); tourAt = -1;
+}
+function drawTour() {
+  const s = TOUR[tourAt];
+  $("coachStep").textContent = s.last ? "" : `${tourAt + 1} / ${TOUR.length - 1}`;
+  $("coachText").innerHTML = s.text;   // 위 고정 문구만 넣어요
+  $("coachNext").hidden = !!s.tap; $("coachTap").hidden = !s.tap; $("coachSkip").hidden = !!s.last;
+  $("coachNext").textContent = s.last ? "알겠어요" : "다음";
+  placeTour();
+}
+function placeTour() {
+  if (tourAt < 0) return;
+  const s = TOUR[tourAt], el = s.el ? $(s.el) : null, h = $("coachHole"), b = $("coachBub");
+  $("coach").classList.toggle("nohole", !el); h.hidden = !el;
+  if (!el) { b.style.top = ""; b.style.bottom = "calc(24px + env(safe-area-inset-bottom))"; return; }
+  const r = el.getBoundingClientRect(), pad = 6, vh = window.innerHeight;
+  Object.assign(h.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+  if (r.top > vh / 2) { b.style.top = ""; b.style.bottom = (vh - r.top + 18) + "px"; }   // 칸이 아래쪽이면 말풍선은 위에
+  else { b.style.bottom = ""; b.style.top = (r.bottom + 18) + "px"; }
+}
+function nextTour() { if (tourAt < 0) return; tourAt++; if (tourAt >= TOUR.length) endTour(true); else drawTour(); }
+$("coachNext").onclick = e => { e.stopPropagation(); if (TOUR[tourAt] && TOUR[tourAt].last) endTour(true); else nextTour(); };
+$("coachSkip").onclick = e => { e.stopPropagation(); endTour(false); };
+// 밝은 곳을 누르면 밑에 있는 진짜 단추를 눌러 주고 다음 단계로 가요. 어두운 곳은 눌러도 아무 일 없어요.
+$("coach").onclick = e => {
+  const s = TOUR[tourAt]; if (!s || !s.tap) return;
+  const r = $(s.el).getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+  $("coach").style.pointerEvents = "none";
+  const hit = document.elementFromPoint(e.clientX, e.clientY);
+  $("coach").style.pointerEvents = "";
+  const btn = hit && hit.closest("button"); if (!btn) return;
+  btn.click(); setTimeout(nextTour, 350);   // 화면이 바뀐 뒤에 다음 말풍선
+};
+$("tourAgain").onclick = () => startTour();
+$("tourAgain").hidden = !API_BASE;
+
+/* ===== 상황별 도움말: 처음 한 번만 ===== */
+function showTip(key, el, text) {
+  if (!API_BASE || tourAt >= 0 || !el) return;
+  const seen = load("tips", []); if (seen.includes(key)) return;
+  save("tips", [...seen, key]);
+  $("tipText").textContent = text; $("tip").hidden = false;
+  $("tip").style.top = (el.getBoundingClientRect().bottom + 10) + "px";
+  clearTimeout(showTip.t); showTip.t = setTimeout(() => { $("tip").hidden = true; }, 10000);
+}
+function previewTip() { showTip("preview", document.querySelector("#preview .tabs-wrap"), "🚶 도보 · 🚌 대중교통을 눌러 바꿀 수 있어요. 길을 고른 뒤 [안내 시작]을 누르면 한 걸음씩 알려 드려요."); }
+$("tipX").onclick = () => { $("tip").hidden = true; };
+
+/* 검색 화면 예시: 누르면 그 말로 바로 찾아요 */
+document.querySelectorAll("#pickEx .chip").forEach(c => c.onclick = () => {
+  $("pickInput").value = c.textContent; runSuggest(); track("example_chip", { q: c.textContent });
+});
 
 planMode = load("mode", "walk") === "transit" && API_BASE ? "transit" : "walk";
 renderHome();
