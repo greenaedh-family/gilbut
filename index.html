@@ -264,6 +264,19 @@
   .inapp-x { border: 0; background: none; font-size: 18px; color: #557; padding: 0 4px; cursor: pointer; }
   .inapp-go { margin-top: 10px; width: 100%; border: 0; border-radius: 10px; background: #1A73E8; color: #fff; font-size: 18px; font-weight: 700; padding: 12px; cursor: pointer; }
   .inapp-help { margin-top: 10px; font-size: 15px; background: #fff; border-radius: 8px; padding: 10px; }
+  .locbox { margin: 12px 16px 0; background: #FFF1E6; color: #6B3300; border-radius: 12px; padding: 12px 14px; font-size: 17px; line-height: 1.45; word-break: keep-all; }
+  .locbox-btns { display: flex; gap: 8px; margin-top: 10px; }
+  .locbox-btns button { flex: 1; border: 0; border-radius: 10px; font-size: 17px; font-weight: 700; padding: 12px 6px; cursor: pointer; }
+  .loc-how { background: #fff; color: #6B3300; }
+  .loc-retry { background: #E8590C; color: #fff; }
+  .loc-sheet { text-align: left !important; max-height: 88%; overflow-y: auto; }
+  .loc-sheet h2 { text-align: center; }
+  .loc-steps { margin: 12px 0 16px; padding-left: 0; list-style: none; counter-reset: s; }
+  .loc-steps li { counter-increment: s; position: relative; padding: 10px 0 10px 46px; font-size: 18px; line-height: 1.5; word-break: keep-all; border-bottom: 1px solid #eee; }
+  .loc-steps li::before { content: counter(s); position: absolute; left: 4px; top: 10px; width: 30px; height: 30px; border-radius: 50%; background: #E8590C; color: #fff; font-weight: 800; text-align: center; line-height: 30px; }
+  .loc-steps li.or { counter-increment: none; padding-left: 4px; color: #777; font-size: 16px; }
+  .loc-steps li.or::before { display: none; }
+  .loc-steps b { color: #111; }
   .data-note { margin: 0 16px 24px; font-size: 14px; line-height: 1.5; color: #777; text-align: center; word-break: keep-all; }
 </style>
 </head>
@@ -293,6 +306,18 @@
     <button class="chip plan-go" id="planLeg1" type="button"></button>
     <button class="chip plan-go" id="planLeg3" type="button"></button>
     <button class="chip plan-go" id="planAll" type="button">전체 계획 다시 보기</button>
+  </div>
+  <div class="locbox" id="locBox" hidden>
+    <div><b>📍 위치 사용이 꺼져 있어요</b><br>켜면 지금 있는 곳에서 바로 출발할 수 있어요.</div>
+    <div class="locbox-btns"><button class="loc-how" id="locHow" type="button">켜는 방법 보기</button><button class="loc-retry" id="locRetry" type="button">위치 다시 찾기</button></div>
+  </div>
+  <div class="modal" id="locModal" hidden>
+    <div class="sheet safe-bot loc-sheet">
+      <h2>위치 켜는 방법</h2>
+      <ol class="loc-steps" id="locSteps"></ol>
+      <button class="btn-main" id="locModalRetry" type="button">다 했어요, 위치 다시 찾기</button>
+      <button class="linkbtn" id="locModalClose" type="button" style="margin:10px auto 14px;display:block">닫기</button>
+    </div>
   </div>
   <div class="sec-title" id="recentTitle">최근 간 곳</div>
   <div class="list" id="recentList"></div>
@@ -534,11 +559,57 @@ function trackSearch(q, result, n) {
   if (!q) return;
   track("search", { q, result, n_results: n, mode: parseNear(q) ? "near" : "normal" });
 }
-function getPosition() {
+// 위치 오류를 이유별로(1: 허락 안 됨, 3: 오래 걸림). 허락이 막혔으면 첫 화면에 '켜는 방법' 상자를 띄워요.
+// 웹페이지는 설정 앱을 바로 열 수 없어서(애플·구글이 막아 둠), 따라 하기 쉬운 단계 안내로 대신해요.
+const LOC_OFF = "위치 사용이 꺼져 있어요";
+function posErrorText(code) {
+  if (code === 1) return LOC_OFF + ". '켜는 방법 보기'를 따라 해 주세요.";
+  if (code === 3) return "위치를 찾는 데 오래 걸려요. 하늘이 보이는 곳에서 잠시 뒤 다시 해 주세요.";
+  return "지금 위치를 찾지 못했어요. 위치 사용을 허락해 주세요.";
+}
+function locSteps() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua)) return [
+    "화면 맨 아래 <b>⋯</b>(더보기) 단추를 눌러요. <small>(예전 아이폰은 주소창 왼쪽 <b>가가</b>)</small>",
+    "<b>페이지 메뉴</b>를 맨 아래까지 내려요.",
+    "'웹 사이트 설정'의 <b>위치</b>를 눌러 <b>허용</b>으로 바꿔요.",
+    "<li class='or'>이미 '묻기'나 '허용'인데도 안 되면 ↓</li>",
+    "아이폰 <b>설정</b> 앱 → <b>개인정보 보호 및 보안</b> → <b>위치 서비스</b>를 켜요.",
+    "같은 화면 목록에서 <b>Safari 웹 사이트</b> → <b>앱을 사용하는 동안</b>을 고르고, <b>정확한 위치</b>도 켜요.",
+    "길벗으로 돌아와서 아래 <b>위치 다시 찾기</b>를 눌러요.",
+  ];
+  return [
+    "주소창 왼쪽 <b>자물쇠</b>(또는 ⓘ, 조절 단추)를 눌러요.",
+    "<b>권한</b>(또는 사이트 설정) → <b>위치</b>를 <b>허용</b>으로 바꿔요.",
+    "<li class='or'>그래도 안 되면 ↓</li>",
+    "화면 위쪽을 쓸어내려 빠른 설정에서 <b>위치</b>를 켜요.",
+    "길벗으로 돌아와서 아래 <b>위치 다시 찾기</b>를 눌러요.",
+  ];
+}
+function showLocBox(on) { $("locBox").hidden = !on; }
+function openLocHelp() {
+  $("locSteps").innerHTML = locSteps().map(s => s.startsWith("<li") ? s : `<li>${s}</li>`).join("");
+  $("locModal").hidden = false;
+  track("loc_help");
+}
+async function retryLocation() {
+  $("locModal").hidden = true;
+  hereText = ""; renderHome();
+  await locateHere();
+}
+// 지원되는 휴대폰은 열 때 미리 '거부' 상태인지 알아봐요(묻지 않고 바로 상자를 띄움). 상태가 바뀌면 다시 찾아요.
+async function checkLocPermission() {
+  try {
+    if (!navigator.permissions || !navigator.permissions.query) return;
+    const st = await navigator.permissions.query({ name: "geolocation" });
+    if (st.state === "denied") showLocBox(true);
+    st.onchange = () => { if (st.state === "granted") retryLocation(); else if (st.state === "denied") showLocBox(true); };
+  } catch (e) {}
+}function getPosition() {
   return new Promise((ok, fail) => navigator.geolocation
     ? navigator.geolocation.getCurrentPosition(
         p => { lastPos = { lat: p.coords.latitude, lng: p.coords.longitude }; posAcc = p.coords.accuracy; ok(lastPos); },
-        () => fail(new Error("지금 위치를 찾지 못했어요. 위치 사용을 허락해 주세요.")),
+        e => fail(new Error(posErrorText(e && e.code))),
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 })
     : fail(new Error("이 휴대폰에서는 위치를 쓸 수 없어요.")));
 }
@@ -622,7 +693,11 @@ async function locateHere() {
     const pos = await getPosition();
     const a = await api("/address", { x: pos.lng, y: pos.lat });
     hereText = a.name ? `${a.dong ? a.dong + " · " : ""}${a.name} 근처` : "";
-  } catch (e) { hereText = e.message; }
+    showLocBox(false);
+  } catch (e) {
+    // 켜는 방법처럼 긴 안내는 첫 화면 작은 글씨엔 짧게, 전체는 알림으로 보여 줘요.
+    if (e.message.startsWith(LOC_OFF)) { hereText = LOC_OFF; showLocBox(true); } else hereText = e.message;
+  }
   renderHome();
 }
 function saveRecent(p) {
@@ -1687,7 +1762,11 @@ renderHome();
 // 처음 온 사람: 소개를 다 본 뒤에 위치 허락을 물어요(소개 위에 허락 창이 겹치지 않게).
 // 저장소를 못 쓰는 브라우저(사생활 보호 모드 등)는 매번 소개가 뜨지 않게 건너뛰어요.
 const canStore = (() => { try { localStorage.setItem("_t", "1"); localStorage.removeItem("_t"); return true; } catch (e) { return false; } })();
-if (canStore && !load("introSeen", false)) openIntro(locateHere); else locateHere();
+$("locHow").onclick = openLocHelp;
+$("locRetry").onclick = retryLocation;
+$("locModalRetry").onclick = retryLocation;
+$("locModalClose").onclick = () => { $("locModal").hidden = true; };
+if (API_BASE) checkLocPermission();if (canStore && !load("introSeen", false)) openIntro(locateHere); else locateHere();
 restoreTrip();
 }
 </script>
