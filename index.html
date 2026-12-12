@@ -405,7 +405,7 @@
     <input id="pickInput" type="search" autocomplete="off" placeholder="도착지 검색" aria-label="장소 검색">
     <button class="iconbtn" id="micBtn" type="button" aria-label="말로 찾기">🎤</button>
   </div>
-  <div class="pick-ex" id="pickEx" hidden><span>예시</span><button class="chip" type="button">서울역</button><button class="chip" type="button">가까운 병원</button><button class="chip" type="button">어린이대공원 근처 본죽</button></div>
+  <div class="pick-ex" id="pickEx" hidden><span>예시</span><button class="chip" type="button">대전 보람아파트 근처 본죽</button><button class="chip" type="button">서울역</button><button class="chip" type="button">가까운 병원</button></div>
   <div class="pick-body">
     <div class="pick-map" id="pickMap"></div>
     <div class="center-pin" id="centerPin" aria-hidden="true">📍</div>
@@ -626,7 +626,7 @@ async function api(path, params) {
   return data;
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-12.6";
+const APP_VER = "2026-12-12.7";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1922,19 +1922,40 @@ $("splashName").textContent = APP_NAME;
 
 /* ===== 처음 사용법: 따라 하며 배우기 (기획서 §21) =====
    실제 화면 위에서 설명할 곳만 밝게 보여 주고, 2·4단계는 직접 눌러 보게 해요. 언제든 건너뛸 수 있어요. */
+const vis = id => { const e = $(id); return !!e && !e.hidden && e.offsetParent !== null; };
+const firstResult = () => { const it = $("pickList").querySelector(".item"); return vis("pickList") && it && !/^(⏳|🔍)/.test(it.textContent) ? it : null; };
+const routeBusy = () => /찾는 중/.test($("pvMsg").textContent);
+// 길 화면이 다 나왔는지: 여러 길 고르기 / 안내 시작 / 기차·고속버스 / 못 찾음 중 하나
+const routeSettled = () => $("preview").classList.contains("on") && !routeBusy() &&
+  ((vis("pvChoose") && $("pvRoutes").children.length) || (vis("pvActions") && !$("startBtn").disabled) || vis("pvInter") || !!$("pvMsg").textContent);
+// 안내 시작까지 갈 수 없는 곳이면 여기서 마무리해요
+const routeBail = () => {
+  if (!routeSettled()) return "";
+  if (vis("pvInter")) return "잘 하셨어요! 🎉<br>멀리 가는 곳이라 <b>기차·고속버스</b> 안내가 나왔어요.<br>가까운 곳을 찾으면 <b>[안내 시작]</b>을 눌러 한 걸음씩 안내 받을 수 있어요.";
+  if (!vis("pvChoose") && !vis("pvActions")) return "잘 하셨어요! 🎉<br>이번엔 길을 찾지 못했어요. 다른 곳을 찾으면 <b>[안내 시작]</b>을 눌러 안내 받을 수 있어요.";
+  return "";
+};
 const TOUR = [
   { el: "fromField", text: "여기는 <b>출발</b>하는 곳이에요.<br>지금 계신 곳이 저절로 들어가요." },
   { el: "toField", text: "가고 싶은 곳을 여기에 넣어요.<br><b>직접 눌러 보세요!</b>", tap: true },
-  { el: "micBtn", text: "글자 대신 🎤를 누르고 <b>말로</b> 해도 돼요.<br>예: '서울역 근처 본죽'" },
+  { el: "micBtn", text: "글자 대신 🎤를 누르고 <b>말로</b> 해도 돼요.<br>예: '대전 보람아파트 근처 본죽'" },
   { el: "pickEx", text: "예시를 하나 눌러서 연습해 보세요.", tap: true },
-  { el: null, last: true, text: "잘 하셨어요! 🎉<br>목록에서 장소를 누르고 <b>[도착지로 설정]</b>을 누르면 길을 알려 드려요." },
+  { el: firstResult, wait: firstResult, text: "찾은 곳이 나왔어요.<br><b>맨 위 장소를 눌러 보세요!</b>", tap: true,
+    bail: () => { const it = $("pickList").querySelector(".item"); return it && /^🔍/.test(it.textContent) ? "잘 하셨어요! 🎉<br>이번엔 찾은 곳이 없어요. 다른 이름으로 찾아 보세요." : ""; } },
+  { el: "pickOk", wait: () => vis("pickCard"), text: "가려는 곳이 맞으면<br><b>[도착지로 설정]</b>을 눌러 주세요.", tap: true },
+  { el: () => $("pvRoutes").querySelector("button"), wait: routeSettled, bail: routeBail, skip: () => !vis("pvChoose"), extra: true,
+    text: "가는 길이 여러 개예요.<br><b>하나를 골라 눌러 보세요!</b>", tap: true },
+  { el: "startBtn", wait: () => vis("pvActions") && !$("startBtn").disabled, bail: routeBail,
+    text: "길이 나왔어요.<br><b>[안내 시작]</b>을 누르면 한 걸음씩 알려 드려요. <b>눌러 보세요!</b>", tap: true },
+  { el: "endBtn", last: true, text: "잘 하셨어요! 🎉<br>이제 화살표를 따라 걸으시면 돼요.<br>그만하려면 <b>[종료]</b>를 눌러요." },
 ];
-let tourAt = -1, tourTimer = null;
+let tourAt = -1, tourTimer = null, tourWait = false, tourEnd = "";
+const tourEl = s => !s.el ? null : typeof s.el === "function" ? s.el() : $(s.el);
 function maybeTour() { if (API_BASE && canStore && !load("tourDone", false)) setTimeout(() => { if (tourAt < 0 && !load("tourDone", false)) startTour(); }, 500); }
 function startTour() {
   show("home"); $("tip").hidden = true;
-  tourAt = 0; $("coach").hidden = false; drawTour();
-  clearInterval(tourTimer); tourTimer = setInterval(placeTour, 300);   // 위치 상자 등으로 칸이 움직여도 따라가요
+  tourAt = 0; tourEnd = ""; $("coach").hidden = false; drawTour();
+  clearInterval(tourTimer); tourTimer = setInterval(placeTour, 300);   // 위치 상자 등으로 칸이 움직이거나 결과가 늦게 와도 따라가요
   track("tour_start");
 }
 function endTour(done) {
@@ -1942,17 +1963,27 @@ function endTour(done) {
   track(done ? "tour_done" : "tour_skip", { extra: { step: tourAt + 1 } });
   $("coach").hidden = true; clearInterval(tourTimer); save("tourDone", true); tourAt = -1;
 }
+function finishTour(text) { tourEnd = text; tourAt = TOUR.length - 1; drawTour(); }   // 중간에 마무리 말풍선으로
 function drawTour() {
   const s = TOUR[tourAt];
-  $("coachStep").textContent = s.last ? "" : `${tourAt + 1} / ${TOUR.length - 1}`;
-  $("coachText").innerHTML = s.text;   // 위 고정 문구만 넣어요
-  $("coachNext").hidden = !!s.tap; $("coachTap").hidden = !s.tap; $("coachSkip").hidden = !!s.last;
+  tourWait = !!s.wait && !s.wait();
+  if (!tourWait && s.bail) { const why = s.bail(); if (why) return finishTour(why); }
+  if (!tourWait && s.skip && s.skip()) return nextTour();
+  const counted = TOUR.filter(x => !x.last && !x.extra), n = TOUR.slice(0, tourAt).filter(x => !x.last && !x.extra).length + 1;
+  $("coachStep").textContent = s.last ? "" : `${Math.min(n, counted.length)} / ${counted.length}`;
+  $("coachText").innerHTML = tourWait ? "⏳ 찾는 중이에요. 잠시만 기다려 주세요…" : (s.last && tourEnd) || s.text;   // 위 고정 문구만 넣어요
+  $("coachNext").hidden = tourWait || !!s.tap; $("coachTap").hidden = tourWait || !s.tap; $("coachSkip").hidden = !!s.last;
   $("coachNext").textContent = s.last ? "알겠어요" : "다음";
   placeTour();
 }
 function placeTour() {
   if (tourAt < 0) return;
-  const s = TOUR[tourAt], el = s.el ? $(s.el) : null, h = $("coachHole"), b = $("coachBub");
+  const s = TOUR[tourAt];
+  if (tourWait) {   // 기다리는 중: 준비되면 다시 그리고, 갈 수 없으면 마무리
+    if (s.wait()) return drawTour();
+    if (s.bail) { const why = s.bail(); if (why) return finishTour(why); }
+  }
+  const el = tourWait || (s.last && tourEnd) ? null : tourEl(s), h = $("coachHole"), b = $("coachBub");
   $("coach").classList.toggle("nohole", !el); h.hidden = !el;
   if (!el) { b.style.top = ""; b.style.bottom = "calc(24px + env(safe-area-inset-bottom))"; return; }
   const r = el.getBoundingClientRect(), pad = 6, vh = window.innerHeight;
@@ -1965,16 +1996,16 @@ $("coachNext").onclick = e => { e.stopPropagation(); if (TOUR[tourAt] && TOUR[to
 $("coachSkip").onclick = e => { e.stopPropagation(); endTour(false); };
 // 밝은 곳을 누르면 밑에 있는 진짜 단추를 눌러 주고 다음 단계로 가요. 어두운 곳은 눌러도 아무 일 없어요.
 $("coach").onclick = e => {
-  const s = TOUR[tourAt]; if (!s || !s.tap) return;
-  const r = $(s.el).getBoundingClientRect();
+  const s = TOUR[tourAt]; if (!s || !s.tap || tourWait) return;
+  const el = tourEl(s); if (!el) return;
+  const r = el.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
   $("coach").style.pointerEvents = "none";
   const hit = document.elementFromPoint(e.clientX, e.clientY);
   $("coach").style.pointerEvents = "";
   const btn = hit && hit.closest("button"); if (!btn) return;
   btn.click(); setTimeout(nextTour, 350);   // 화면이 바뀐 뒤에 다음 말풍선
-};
-$("tourAgain").onclick = () => startTour();
+};$("tourAgain").onclick = () => startTour();
 $("tourAgain").hidden = !API_BASE;
 
 /* ===== 상황별 도움말: 처음 한 번만 ===== */
