@@ -257,7 +257,8 @@
   .intro h2, .intro p { word-break: keep-all; overflow-wrap: anywhere; }   /* 한국어 낱말 중간에서 줄이 안 끊기게 */
   .intro p b { color: var(--green-d); }
   .intro-bot { padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); }
-  .intro-link { display: block; margin: 18px auto 24px; }
+  .intro-link { display: block; margin: 18px auto 8px; }
+  .data-note { margin: 0 16px 24px; font-size: 14px; line-height: 1.5; color: #777; text-align: center; word-break: keep-all; }
 </style>
 </head>
 <body>
@@ -286,6 +287,7 @@
   <div class="list" id="recentList"></div>
   <p class="empty-note" id="recentEmpty">다녀온 곳이 여기에 모여요.</p>
   <button class="linkbtn intro-link" id="introAgain" type="button">길벗 이야기 다시 보기</button>
+  <p class="data-note" id="dataNote">길벗을 더 좋게 만들려고 검색어와 이용 기록(운영체제·대략적인 지역)을 모아요. 정확한 위치와 이름은 모으지 않아요.</p>
 </section>
 
 <!-- 2. 장소 고르기 (출발지·도착지 공통 모달) -->
@@ -499,6 +501,23 @@ async function api(path, params) {
   if (!res.ok) throw new Error(data.error || "잠시 뒤에 다시 해 주세요.");
   return data;
 }
+/* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
+const APP_VER = "2026-12-12.2";
+let lastEmptyQ = "", guiding = false, guideAt = 0;
+function track(type, d) {
+  if (!API_BASE) return;
+  try {
+    const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    fetch(`${API_BASE}/event`, { method: "POST", body: JSON.stringify({ type, id, v: APP_VER, ...d }), headers: { "Content-Type": "text/plain" }, keepalive: true }).catch(() => {});
+  } catch (e) {}
+}
+// 출발·도착을 어떻게 골랐는지, 그리고 '직접 입력한 말'(검색했을 때만)
+function srcOf(p) { return !p ? null : p.here ? "here" : (p.src || "other"); }
+function typedOf(p) { return p && !p.here && p.src === "search" ? (p.q || null) : null; }
+function trackSearch(q, result, n) {
+  if (!q) return;
+  track("search", { q, result, n_results: n, mode: parseNear(q) ? "near" : "normal" });
+}
 function getPosition() {
   return new Promise((ok, fail) => navigator.geolocation
     ? navigator.geolocation.getCurrentPosition(
@@ -554,7 +573,7 @@ async function ensureMap(id, noteId, center) {
 }
 
 /* ===== 1. 첫 화면 ===== */
-if (API_BASE) $("demoNote").hidden = true;
+if (API_BASE) $("demoNote").hidden = true; else $("dataNote").hidden = true;
 function placeLabel(p) { return p && p.here ? "현재 위치" : (p ? p.name : ""); }
 function renderHome() {
   $("fromName").textContent = placeLabel(origin) || "출발지를 입력하세요";
@@ -565,7 +584,7 @@ function renderHome() {
   $("toField").classList.toggle("empty", !dest);
   const recent = API_BASE ? load("recent", []) : SAMPLE_PLACES;
   $("recentList").innerHTML = "";
-  recent.forEach(p => $("recentList").appendChild(itemEl(API_BASE ? "🕘" : "📍", p.name, p.address, () => { dest = p; renderHome(); goPreview(); })));
+  recent.forEach(p => $("recentList").appendChild(itemEl(API_BASE ? "🕘" : "📍", p.name, p.address, () => { dest = { ...p, src: "recent", foundAt: p.t || null }; renderHome(); goPreview(); })));
   $("recentTitle").textContent = API_BASE ? "최근 간 곳" : "연습용 장소";
   $("recentList").hidden = !recent.length;
   $("recentEmpty").hidden = !!recent.length;
@@ -593,7 +612,7 @@ async function locateHere() {
 function saveRecent(p) {
   if (!API_BASE || !p || p.here) return;
   const list = load("recent", []).filter(r => r.name !== p.name);
-  list.unshift({ name: p.name, address: p.address || "", x: p.x, y: p.y });
+  list.unshift({ name: p.name, address: p.address || "", x: p.x, y: p.y, t: p.foundAt || (dest && dest.foundAt) || Date.now() });
   save("recent", list.slice(0, 6));
 }
 $("fromField").onclick = () => openPicker("from");
@@ -646,10 +665,14 @@ function showPickCard(p) {
   $("pickAddr").textContent = [distText(p.distance), p.address].filter(Boolean).join(" · ");
   $("pickCard").hidden = false;
 }
-function choosePick(p) {
+function choosePick(p, via) {
   pickMoved = false;
+  const typed = $("pickInput").value.trim();
+  const n = $("pickList").querySelectorAll(".item").length;
   $("pickInput").value = p.name; $("pickInput").blur(); $("pickList").hidden = true;
-  showPickCard(p);
+  via = via || "search";
+  if (via === "search") trackSearch(typed, "ok", n);
+  showPickCard({ ...p, via, q: via === "search" ? typed : "", foundAt: via === "recent" ? (p.t || null) : Date.now() });
   if (maps.pickMap && p.x) { maps.pickMap.setCenter(LL(p.x, p.y)); maps.pickMap.setLevel(3); }
 }
 async function searchPlaces(q, size) {
@@ -662,7 +685,7 @@ async function searchPlaces(q, size) {
 function savePick(p) {
   if (!API_BASE || !p || p.here || !p.x) return;
   const list = load("picks", []).filter(r => r.name !== p.name);
-  list.unshift({ name: p.name, address: p.address || "", x: p.x, y: p.y });
+  list.unshift({ name: p.name, address: p.address || "", x: p.x, y: p.y, t: p.foundAt || Date.now() });
   save("picks", list.slice(0, 8));
 }
 function showRecentPicks() {
@@ -675,9 +698,73 @@ function showRecentPicks() {
   head.innerHTML = `<span>최근 검색</span><button type="button">기록 지우기</button>`;
   head.querySelector("button").onclick = () => { save("picks", []); save("recent", []); $("pickList").hidden = true; renderHome(); };
   $("pickList").appendChild(head);
-  list.forEach(p => $("pickList").appendChild(itemEl("🕘", p.name, p.address, () => choosePick(p))));
+  list.forEach(p => $("pickList").appendChild(itemEl("🕘", p.name, p.address, () => choosePick(p, "recent"))));
   $("pickList").hidden = false;
 }
+/* '○○ 근처 ○○' 검색 (기획서 18장). 예: "자양동 대주파크빌 근처 본죽집 찾아줘"
+   AI 없이 규칙으로 나눠요: 근처말 앞은 기준 장소, 뒤는 찾을 것. 순서가 반대여도 알아들어요. */
+const NEAR_W = "근처|주변|근방|부근|옆|앞";
+const NEAR_TAIL = /\s*(좀\s*)?(찾아\s*줘요?|찾아\s*주세요|찾아\s*봐|알려\s*줘요?|알려\s*주세요|어디\s*있어요?|어디\s*있나요|어디야|어디예요|어디에요|가는\s*길|가고\s*싶어요?)\s*$/;
+function nearClean(s) { return s.replace(/\s*(에\s*)?(있는\s*)?(거|것|곳|데)\s*$/, "").replace(/\s*(에\s*있는|에서|에|의)\s*$/, "").trim(); }
+function parseNear(raw) {
+  let t = String(raw || "").replace(/[?!.,~]/g, " ").replace(/\s+/g, " ").trim();
+  for (let k = 0; k < 3; k++) t = t.replace(NEAR_TAIL, "").trim();
+  let m = t.match(/^(?:(?:여기|내|제|우리|지금)\s*)?(?:근처|주변|가까운)\s*(?:에\s*있는\s*|에\s*)?(.+)$/);   // 내 위치 기준
+  if (m && nearClean(m[1])) return { here: true, anchor: "", target: nearClean(m[1]) };
+  m = t.match(new RegExp(`^(.+?)\\s*(?:${NEAR_W})(?:에\\s*있는|에서|에|의)?\\s+(.+)$`));            // 기준 근처 찾을 것
+  if (m && m[1].trim().length >= 2 && nearClean(m[2])) return { here: false, anchor: m[1].trim(), target: nearClean(m[2]) };
+  // 찾을 것 기준 근처 — '롯데 백화점 앞'처럼 이름 끝에 '앞'만 붙은 말과 헷갈리지 않게 '에'가 있을 때만
+  m = t.match(new RegExp(`^(\\S+)\\s+(.+?)\\s*(?:${NEAR_W})에\\s*(?:있는\\s*)?(?:거|것|곳|데)?$`));
+  if (m && m[2].trim().length >= 2) return { here: false, anchor: m[2].trim(), target: nearClean(m[1]) };
+  return null;
+}
+function nearHead(text) { const h = document.createElement("div"); h.className = "pick-head near-head"; h.innerHTML = "<span></span>"; h.querySelector("span").textContent = text; return h; }
+// 기준 장소(center) 주변 1km → 없으면 2km에서 찾을 것을 가까운 순으로
+async function nearList(center, label, target, my) {
+  let list = [];
+  for (const r of [1000, 2000]) {
+    try { list = (await api("/search", { q: target, size: 8, x: center.x, y: center.y, radius: r })).places || []; } catch (e) { list = []; }
+    if (my !== suggSeq) return;
+    if (list.length) break;
+  }
+  const box = $("pickList"); box.innerHTML = "";
+  box.appendChild(nearHead(`${label} 근처 '${target}'`));
+  if (!list.length) {
+    box.appendChild(itemEl("🔍", `${label} 근처 2km 안에는 '${target}'이(가) 없어요`, "", () => {}));
+    { const tq = $("pickInput").value.trim(); if (tq && tq !== lastEmptyQ) { lastEmptyQ = tq; trackSearch(tq, "empty", 0); } }
+    box.appendChild(itemEl("🌐", "전체에서 찾기", `'${target}'을(를) 모든 곳에서 찾아요`, () => { $("pickInput").value = target; runSuggest(); }));
+  }
+  list.forEach(p => {
+    const sub = [p.distance != null ? `${label}에서 ${distText(p.distance)}` : "", p.address].filter(Boolean).join(" · ");
+    box.appendChild(itemEl("📍", p.name, sub, () => choosePick({ ...p, distance: null })));
+  });
+  box.hidden = false; $("pickCard").hidden = true;
+}
+async function nearSearch(nq, my) {
+  const box = $("pickList");
+  const say = (title, sub) => { box.innerHTML = ""; box.appendChild(itemEl("🔍", title, sub || "", () => {})); box.hidden = false; $("pickCard").hidden = true; };
+  if (nq.here) {
+    if (!lastPos) { say("내 위치를 아직 못 찾았어요", "기준 장소를 같이 말해 주세요. (예: 군자역 근처 약국)"); return; }
+    return nearList({ x: lastPos.lng, y: lastPos.lat }, "내 위치", nq.target, my);
+  }
+  let anchors = [];
+  try { anchors = (await searchPlaces(nq.anchor, 8)).filter(a => a.x); } catch (e) { anchors = []; }
+  if (my !== suggSeq) return;
+  if (!anchors.length) { say(`'${nq.anchor}'을(를) 못 찾았어요`, "동네 이름을 같이 말해 주세요. (예: 자양동 대주파크빌)"); return; }
+  // 같은 이름이 서로 먼 곳(1.5km 넘게)에 있으면 어느 곳인지 골라 달라고 해요.
+  const core = nq.anchor.split(" ").pop().replace(/\s/g, "");
+  const top = anchors[0], seen = [top];
+  anchors.forEach(a => {
+    if (a.name.replace(/\s/g, "").includes(core) && seen.every(s => geoDist(Number(s.x), Number(s.y), Number(a.x), Number(a.y)) > 1500)) seen.push(a);
+  });
+  if (seen.length > 1) {
+    box.innerHTML = ""; box.appendChild(nearHead(`어느 '${core}'인가요?`));
+    seen.slice(0, 5).forEach(a => box.appendChild(itemEl("📌", a.name, a.address, () => { const m2 = ++suggSeq; nearList(a, a.name, nq.target, m2); })));
+    box.hidden = false; $("pickCard").hidden = true; return;
+  }
+  return nearList(top, top.name, nq.target, my);
+}
+
 let suggSeq = 0, suggTimer = null;
 function runSuggest() {
   clearTimeout(suggTimer);
@@ -685,11 +772,13 @@ function runSuggest() {
   if (!q) { ++suggSeq; showRecentPicks(); return; }
   suggTimer = setTimeout(async () => {
     const my = ++suggSeq;
+    const nq = API_BASE ? parseNear(q) : null;
+    if (nq) { await nearSearch(nq, my); return; }
     let list = [];
     try { list = await searchPlaces(q, 8); } catch (e) { list = []; }
     if (my !== suggSeq || $("pickInput").value.trim() !== q) return;
     $("pickList").innerHTML = "";
-    if (!list.length) { $("pickList").appendChild(itemEl("🔍", "찾는 곳이 없어요", "다른 이름이나 주소로 찾아 주세요", () => {})); }
+    if (!list.length) { $("pickList").appendChild(itemEl("🔍", "찾는 곳이 없어요", "다른 이름이나 주소로 찾아 주세요", () => {})); if (q !== lastEmptyQ) { lastEmptyQ = q; trackSearch(q, "empty", 0); } }
     list.forEach(p => {
       const sub = [distText(p.distance), p.address].filter(Boolean).join(" · ");
       $("pickList").appendChild(itemEl(p.category === "주소" ? "🏠" : "📍", p.name, sub, () => choosePick(p)));
@@ -698,6 +787,7 @@ function runSuggest() {
   }, 280);
 }
 $("pickInput").addEventListener("input", runSuggest);
+window.__parseNear = parseNear;   // 테스트용
 $("pickInput").addEventListener("keydown", e => { if (e.key === "Enter") { const first = $("pickList").querySelector(".item"); if (first) first.click(); } });
 $("pickBack").onclick = () => { show(pickFromPreview ? "preview" : "home"); };
 $("pickHere").onclick = async () => {
@@ -710,7 +800,7 @@ $("pickHere").onclick = async () => {
 };
 $("pickOk").onclick = () => {
   if (!pickSel) return;
-  const p = { name: pickSel.name, address: pickSel.address || "", x: pickSel.x, y: pickSel.y, id: pickSel.id };
+  const p = { name: pickSel.name, address: pickSel.address || "", x: pickSel.x, y: pickSel.y, id: pickSel.id, src: pickSel.via || "map", q: pickSel.q || "", foundAt: pickSel.foundAt || Date.now() };
   if (pickSel.steps) Object.assign(p, pickSel);  // 연습용 장소
   savePick(p);
   if (pickFor === "from") origin = p; else dest = p;
@@ -805,6 +895,7 @@ async function loadRoute(ri, direct) {
       if (my !== routeSeq) return false;
       if (!data.steps || !data.steps.length) throw new Error("길을 찾지 못했어요.");
       showDetail(); useRoute(data);
+      track("route", { mode: "walk", result: "ok", dist_m: data.totalMeters, minutes: data.totalMinutes, extra: { pref: walkPref() } });
       if (data.totalMinutes > 25) { $("pvHint").textContent = "걷기에는 조금 멀어요. 🚌 대중교통도 눌러 보세요."; $("pvHint").hidden = false; }
     } else {
       if (!API_BASE) throw new Error("연습 모드에서는 대중교통이 없어요.");
@@ -812,12 +903,13 @@ async function loadRoute(ri, direct) {
       if (my !== routeSeq) return false;
       cur.routes = data.routes || [];
       if (!cur.routes.length) throw new Error("대중교통 경로가 없어요.");
+      track("route", { mode: "transit", result: "ok", n_results: cur.routes.length, minutes: cur.routes[0].totalMinutes });
       if (!direct && cur.routes.length > 1) showChoose();
       else pickRoute(Math.min(ri, cur.routes.length - 1));
     }
     return true;
   } catch (e) {
-    if (my === routeSeq) clearPreview(e.message || "길을 찾지 못했어요.");
+    if (my === routeSeq) { clearPreview(e.message || "길을 찾지 못했어요."); track("route", { mode: planMode, result: "error", err_code: String(e.message || "").slice(0, 40) }); }
     return false;
   }
 }
@@ -1057,7 +1149,17 @@ $("startBtn").onclick = () => { startCompass(); startGuide(false); };  // 누른
 
 /* ===== 4. 안내 중 ===== */
 function startGuide(restored) {
-  if (!restored) { saveRecent(dest && !dest.here ? cur.to : null); cur.i = 0; }
+  if (!restored) {
+    saveRecent(dest && !dest.here ? cur.to : null); cur.i = 0;
+    // 찾은 때부터 출발까지(사용자 질문: 바로 가나, 전날 찾아 두고 다음 날 가나)
+    const found = dest && dest.foundAt, now = Date.now();
+    const dayN = ms => Math.floor((ms - new Date(ms).getTimezoneOffset() * 60000) / 86400000);
+    track("guide_start", { mode: cur.mode, dist_m: cur.meters, minutes: cur.minutes,
+      from_src: srcOf(origin), from_q: typedOf(origin), to_src: srcOf(dest), to_q: typedOf(dest),
+      gap_min: found ? Math.max(0, Math.round((now - found) / 60000)) : null, gap_day: found ? Math.max(0, dayN(now) - dayN(found)) : null });
+    guiding = true; guideAt = now;
+  }
+  if (restored) { guiding = true; guideAt = Date.now(); }
   follow = true; wasOff = false; lastAdvance = Date.now();
   show("guide");
   // 지도 방향: 처음엔 '보는 방향'이 기본(2026-12-11 사용자 결정), 그다음부터는 지난번에 고른 대로
@@ -1395,12 +1497,14 @@ $("compassBtn").onclick = startCompass;
 
 /* ===== 5. 도착 · 종료 ===== */
 function arrive() {
+  if (guiding) { track("arrive", { mode: cur.mode, minutes: Math.round((Date.now() - guideAt) / 60000) }); guiding = false; }
   stopVoice(); stopTracking(); clearTrip(); modalOpen = false; $("startModal").hidden = true;
   $("arriveName").textContent = cur.to ? cur.to.name : "";
   show("arrive");
   if (soundOn() && "speechSynthesis" in window) { const u = new SpeechSynthesisUtterance("도착했어요. 수고하셨어요."); u.lang = "ko-KR"; speechSynthesis.speak(u); }
 }
 function endTrip() {
+  if (guiding) { track("guide_end", { mode: cur.mode, result: "stopped", minutes: Math.round((Date.now() - guideAt) / 60000), extra: { step: cur.i, steps: cur.steps.length } }); guiding = false; }
   stopVoice(); stopTracking(); clearTrip(); modalOpen = false; $("startModal").hidden = true;
   dest = null; origin = HERE;
   show("home"); renderHome(); locateHere();
@@ -1455,6 +1559,7 @@ function drawIntro() {
 }
 function openIntro(then) { introAt = 0; introDone = then || null; $("intro").hidden = false; drawIntro(); $("introNext").focus(); }
 function closeIntro() {
+  if (!load("introSeen", false)) track("intro_done", {});
   save("introSeen", true); $("intro").hidden = true;
   const f = introDone; introDone = null; if (f) f();
 }
