@@ -710,15 +710,55 @@ function showRecentPicks() {
 }
 /* '○○ 근처 ○○' 검색 (기획서 18장). 예: "자양동 대주파크빌 근처 본죽집 찾아줘"
    AI 없이 규칙으로 나눠요: 근처말 앞은 기준 장소, 뒤는 찾을 것. 순서가 반대여도 알아들어요. */
-const NEAR_W = "근처|주변|근방|부근|옆|앞";
-const NEAR_TAIL = /\s*(좀\s*)?(찾아\s*줘요?|찾아\s*주세요|찾아\s*봐|알려\s*줘요?|알려\s*주세요|어디\s*있어요?|어디\s*있나요|어디야|어디예요|어디에요|가는\s*길|가고\s*싶어요?)\s*$/;
-function nearClean(s) { return s.replace(/\s*(에\s*)?(있는\s*)?(거|것|곳|데)\s*$/, "").replace(/\s*(에\s*있는|에서|에|의)\s*$/, "").trim(); }
+// 기획서 18-6: 어르신 말투 규칙(2026-12-12 넓힘)
+const NEAR_W = "근처|주변|주위|근방|부근|인근|옆|앞|뒤|건너편|맞은편|가까이";
+// 끝말: 부탁·질문·가고 싶다는 말은 떼어 내요.
+const NEAR_TAIL = new RegExp("\\s*(?:좀\\s*|한\\s*번\\s*)?(?:" + [
+  "찾아\\s*(?:줘요?|주세요|줄래요?|봐\\s*줘요?|봐요?|줄\\s*수\\s*있어요?)",
+  "알려\\s*(?:줘요?|주세요|줄래요?)", "가르쳐\\s*(?:줘요?|주세요)", "보여\\s*(?:줘요?|주세요)",
+  "추천\\s*(?:해\\s*)?(?:줘요?|주세요|줄래요?)?",
+  "어디\\s*(?:에\\s*)?(?:있어요?|있나요?|있니|있지|있을까요?|야|예요|에요|요)?", "어딨어요?", "어딨니",
+  "(?:뭐\\s*|뭐가\\s*)?있어요?", "있나요?", "있니", "있을까요?", "없어요?", "없나요?",
+  "가는\\s*길", "가고\\s*싶어요?", "가려면", "가려고요?", "갈래요?", "데려다\\s*(?:줘요?|주세요)",
+].join("|") + ")\\s*$");
+const NEAR_HEAD = /^(?:혹시|저기요?|음|나|저)\s+/;   // 말머리
+function stripTail(t) { let k = 0, before; do { before = t; t = t.replace(NEAR_TAIL, "").trim(); } while (t !== before && ++k < 4); return t; }
+function nearClean(s) {
+  s = s.replace(/^(?:에\s*)?(?:있는|위치한)\s+/, "")
+    .replace(/\s*(에\s*)?(있는\s*)?(거|것|곳|데|집\s*중에)\s*$/, "").replace(/\s*(에\s*있는|에서|에|의)\s*$/, "").trim();
+  return dropJosa(s.trim());
+}
+// 끝의 조사 떼기('본죽을', '약국이' → 본죽, 약국). 앞 글자 받침을 보고 맞는 조사일 때만.
+function dropJosa(s) {
+  if (s.length < 3) return s;
+  const last = s.slice(-1), prev = s.charCodeAt(s.length - 2) - 0xAC00;
+  if (prev < 0 || prev > 11171) return s;
+  const batchim = prev % 28 !== 0;
+  if ((batchim && /[은을이]/.test(last)) || (!batchim && /[는를가]/.test(last))) return s.slice(0, -1);
+  return s;
+}
+// 보통 검색도 말끝을 떼요: "어린이대공원으로 가는 길 알려줘" → 어린이대공원
+function plainQuery(q) {
+  let t = String(q || "").replace(/[?!.,~]/g, " ").replace(/\s+/g, " ").trim().replace(NEAR_HEAD, "");
+  const s = stripTail(t);
+  if (s !== t) t = dropJosa(s.replace(/\s*(으로|에게|까지|에)$/, "").trim());
+  return t || String(q || "").trim();
+}
+const HERE_RE = /^(?:여기|이곳|내\s*위치|지금\s*위치|지금\s*있는\s*곳|내가\s*있는\s*곳)$/;
 function parseNear(raw) {
-  let t = String(raw || "").replace(/[?!.,~]/g, " ").replace(/\s+/g, " ").trim();
-  for (let k = 0; k < 3; k++) t = t.replace(NEAR_TAIL, "").trim();
-  let m = t.match(/^(?:(?:여기|내|제|우리|지금)\s*)?(?:근처|주변|가까운)\s*(?:에\s*있는\s*|에\s*)?(.+)$/);   // 내 위치 기준
+  let t = String(raw || "").replace(/[?!.,~]/g, " ").replace(/\s+/g, " ").trim().replace(NEAR_HEAD, "");
+  t = stripTail(t);
+  // ① 내 위치 기준: "가까운 약국", "이 근처 약국", "여기서 제일 가까운 편의점", "주변에 화장실"
+  let m = t.match(/^(?:(?:여기|이|이곳|내|제|우리|지금)\s*(?:에서|서)?\s*)?(?:(?:제일|가장|젤)\s*)?(?:근처|주변|주위|인근|가까운|가까이\s*있는)\s*(?:에\s*있는\s*|에서\s*|에\s*)?(.+)$/);
   if (m && nearClean(m[1])) return { here: true, anchor: "", target: nearClean(m[1]) };
-  m = t.match(new RegExp(`^(.+?)\\s*(?:${NEAR_W})(?:에\\s*있는|에서|에|의)?\\s+(.+)$`));            // 기준 근처 찾을 것
+  // ② "자양동 대주파크빌에서 (제일) 가까운 본죽", "군자역에서 걸어갈 수 있는 국밥집"
+  m = t.match(/^(.+?)\s*(?:에서|에|하고|이랑|랑)\s*(?:(?:제일|가장|젤|좀)\s*)?(?:가까운|가까이\s*(?:에\s*)?있는|걸어\s*(?:서\s*)?갈\s*수\s*있는|걸어갈\s*수\s*있는)\s*(.+)$/);
+  if (m && nearClean(m[2])) {
+    const a = m[1].trim();
+    if (HERE_RE.test(a)) return { here: true, anchor: "", target: nearClean(m[2]) };
+    if (a.length >= 2) return { here: false, anchor: a, target: nearClean(m[2]) };
+  }
+  m = t.match(new RegExp(`^(.+?)\\s*(?:${NEAR_W})(?:에\\s*있는|에서|에|의)?\\s+(.+)$`));            // ③ 기준 근처 찾을 것
   if (m && m[1].trim().length >= 2 && nearClean(m[2])) return { here: false, anchor: m[1].trim(), target: nearClean(m[2]) };
   // 찾을 것 기준 근처 — '롯데 백화점 앞'처럼 이름 끝에 '앞'만 붙은 말과 헷갈리지 않게 '에'가 있을 때만
   m = t.match(new RegExp(`^(\\S+)\\s+(.+?)\\s*(?:${NEAR_W})에\\s*(?:있는\\s*)?(?:거|것|곳|데)?$`));
@@ -788,7 +828,7 @@ function runSuggest() {
     const nq = API_BASE ? parseNear(q) : null;
     if (nq) { suggShown = my; await nearSearch(nq, my); return; }
     let list = [];
-    try { list = await searchPlaces(q, 8); } catch (e) { list = []; }
+    try { list = await searchPlaces(API_BASE ? plainQuery(q) : q, 8); } catch (e) { list = []; }
     // 더 새로 친 글자의 결과가 이미 나왔으면 버려요. 아직이면 지금 결과라도 보여 줘요.
     if (my < suggShown) return;
     const now = $("pickInput").value.trim();
@@ -805,7 +845,7 @@ function runSuggest() {
   }, 120);
 }
 $("pickInput").addEventListener("input", runSuggest);
-window.__parseNear = parseNear;   // 테스트용
+window.__parseNear = parseNear; window.__plainQuery = plainQuery;   // 테스트용
 $("pickInput").addEventListener("keydown", e => { if (e.key === "Enter") { const first = $("pickList").querySelector(".item"); if (first) first.click(); } });
 $("pickBack").onclick = () => { show(pickFromPreview ? "preview" : "home"); };
 $("pickHere").onclick = async () => {
