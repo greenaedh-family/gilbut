@@ -258,6 +258,12 @@
   .intro p b { color: var(--green-d); }
   .intro-bot { padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); }
   .intro-link { display: block; margin: 18px auto 8px; }
+  .inapp { margin: 8px 16px 0; background: #E8F4FF; color: #0B3D6B; border-radius: 12px; padding: 12px 14px; font-size: 16px; line-height: 1.45; word-break: keep-all; }
+  .inapp-row { display: flex; gap: 8px; align-items: flex-start; }
+  .inapp-row span { flex: 1; }
+  .inapp-x { border: 0; background: none; font-size: 18px; color: #557; padding: 0 4px; cursor: pointer; }
+  .inapp-go { margin-top: 10px; width: 100%; border: 0; border-radius: 10px; background: #1A73E8; color: #fff; font-size: 18px; font-weight: 700; padding: 12px; cursor: pointer; }
+  .inapp-help { margin-top: 10px; font-size: 15px; background: #fff; border-radius: 8px; padding: 10px; }
   .data-note { margin: 0 16px 24px; font-size: 14px; line-height: 1.5; color: #777; text-align: center; word-break: keep-all; }
 </style>
 </head>
@@ -268,6 +274,11 @@
   <div class="safe-top"></div>
   <div class="home-head"><h1>어디로 갈까요?</h1></div>
   <div class="demo" id="demoNote">연습 모드: 실제 길이 아닌 연습용 경로예요.</div>
+  <div class="inapp" id="inAppBar" hidden>
+    <div class="inapp-row"><span id="inAppText">🎤 말로 찾기는 Safari에서 돼요.</span><button class="inapp-x" id="inAppClose" type="button" aria-label="닫기">✕</button></div>
+    <button class="inapp-go" id="inAppGo" type="button">Safari로 열기</button>
+    <div class="inapp-help" id="inAppHelp" hidden></div>
+  </div>
   <div class="route-card">
     <div class="route-fields">
       <button class="field" id="fromField" type="button"><span class="dot from"></span><span style="flex:1;min-width:0"><b id="fromName">현재 위치</b><small id="fromSub">위치 찾는 중…</small></span></button>
@@ -502,7 +513,7 @@ async function api(path, params) {
   return data;
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-12.4";
+const APP_VER = "2026-12-12.5";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -869,10 +880,49 @@ $("pickOk").onclick = () => {
 /* 말로 찾기 (휴대폰에 따라 안 될 수 있어요 → 자판의 음성 입력 안내) */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const KEYBOARD_TIP = "자판의 🎤(음성 입력) 버튼으로 말해도 돼요.";
-const IN_APP = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
+// 앱 안 브라우저(카카오톡·네이버 앱 등)는 말로 찾기를 막아 둔 경우가 많아요. 앱마다 바깥 브라우저로 여는 방법이 달라요.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const IN_APP_INFO = [
+  [/KAKAOTALK/i, "카카오톡", "오른쪽 위 ⋮(또는 공유) → '다른 브라우저로 열기'"],
+  [/NAVER\(inapp|NAVER/, "네이버 앱", IOS ? "아래쪽 ≡ 메뉴 → 'Safari로 열기'(기본 브라우저로 열기)" : "아래쪽 ≡ 메뉴 → '다른 브라우저로 열기'"],
+  [/DaumApps|DAUM/i, "다음 앱", "메뉴 → '다른 브라우저로 열기'"],
+  [/BAND\//i, "밴드", "오른쪽 위 ⋮ → '다른 브라우저로 열기'"],
+  [/Instagram/i, "인스타그램", "오른쪽 위 ⋯ → '외부 브라우저에서 열기'"],
+  [/FBAN|FBAV/i, "페이스북", "오른쪽 위 ⋯ → '외부 브라우저에서 열기'"],
+  [/Line\//i, "라인", "오른쪽 위 ⋮ → '다른 브라우저로 열기'"],
+].find(([re]) => re.test(navigator.userAgent));
+const IN_APP = !!IN_APP_INFO;
+/* 앱 안에서 열렸으면 위쪽 띠로 바깥 브라우저(아이폰 Safari / 안드로이드 기본 브라우저)로 여는 버튼을 보여 줘요.
+   자동으로 넘기지 않아요(어르신이 당황하지 않게). 안 열리면 메뉴로 여는 방법을 보여 줘요. */
+function externalUrl() {
+  const here = location.href.split("#")[0];
+  if (/KAKAOTALK/i.test(navigator.userAgent)) return "kakaotalk://web/openExternal?url=" + encodeURIComponent(here);
+  if (!IOS) return `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(here)};end`;
+  return "x-safari-" + here;   // 최근 iOS에서 Safari로 여는 주소(앱에 따라 안 될 수 있어요)
+}
+function openOutside() { const u = externalUrl(); if (window.__nav) window.__nav(u); else location.href = u; }   // __nav: 시험용
+if (IN_APP && API_BASE) {
+  let closed = false; try { closed = sessionStorage.getItem("inAppClosed") === "1"; } catch (e) {}
+  const [, app, how] = IN_APP_INFO, br = IOS ? "Safari" : "크롬(기본 브라우저)";
+  $("inAppText").textContent = `지금 ${app} 안에서 보고 있어요. 🎤 말로 찾기와 길 안내는 ${br}에서 더 잘 돼요.`;
+  $("inAppGo").textContent = `${IOS ? "Safari" : "기본 브라우저"}로 열기`;
+  $("inAppBar").hidden = closed;
+  $("inAppClose").onclick = () => { $("inAppBar").hidden = true; try { sessionStorage.setItem("inAppClosed", "1"); } catch (e) {} };
+  $("inAppGo").onclick = () => {
+    track("open_outside", { extra: { app } });
+    openOutside();
+    // 1.5초 뒤에도 이 화면이 그대로면 안 열린 거예요 → 메뉴로 여는 방법 안내
+    setTimeout(() => { if (!document.hidden) { $("inAppHelp").textContent = `안 열리면: ${how}을(를) 눌러 주세요.`; $("inAppHelp").hidden = false; } }, 1500);
+  };
+}
 let rec = null;
 $("micBtn").onclick = () => {
-  if (IN_APP) { toast("카카오톡 안에서는 말로 찾기가 안 될 수 있어요. ⋮ → '다른 브라우저로 열기'를 눌러 주세요. " + KEYBOARD_TIP); return; }
+  if (IN_APP) {
+    const [, app, how] = IN_APP_INFO;
+    toast(`${app} 안에서는 🎤 말로 찾기가 안 돼요. ${how}을(를) 눌러 ${IOS ? "Safari" : "크롬"}에서 열어 주세요. 지금은 ${KEYBOARD_TIP}`);
+    $("pickInput").focus();   // 자판이 바로 떠서 자판의 🎤를 누를 수 있게
+    return;
+  }
   if (!SR) { toast("이 브라우저는 말로 찾기를 지원하지 않아요. " + KEYBOARD_TIP); $("pickInput").focus(); return; }
   if (rec) { rec.stop(); return; }
   let heard = "";
