@@ -865,7 +865,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-13.10";
+const APP_VER = "2026-12-14.11";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1533,7 +1533,7 @@ async function loadRoute(ri, direct) {
       tripRouted = true;
       track("route", { mode: "transit", result: "ok", n_results: cur.routes.length, minutes: cur.routes[0].totalMinutes });
       if (!direct && cur.routes.length > 1) showChoose();
-      else pickRoute(Math.min(ri, cur.routes.length - 1));
+      else await pickRoute(Math.min(ri, cur.routes.length - 1));
       previewTip();
     }
     return true;
@@ -1557,14 +1557,15 @@ function useRoute(data) {
   $("pvSteps").innerHTML = "";
   let firstRide = true;
   data.steps.forEach((s, n) => {
-    if (cur.mode === "transit" && s.turn === "arrive") return;
+    if (cur.mode === "transit" && (s.turn === "arrive" || s.sub)) return;
     const li = document.createElement("li");
     li.innerHTML = `<i></i><div><div></div><small></small></div>`;
     const ic = li.querySelector("i");
     if (cur.mode === "transit") { ic.textContent = isRide(s) ? ARROWS[s.turn] : "🚶"; ic.className = s.mode; }
     else ic.textContent = n + 1;
-    li.querySelector("div div").textContent = s.text + (isRide(s) ? ` · ${s.stopCount}정거장` : "");
-    li.querySelector("small").textContent = s.landmark + (s.minutes ? ` · 약 ${s.minutes}분` : "") + (s.note ? ` · ⚠ ${s.note}` : "");
+    li.querySelector("div div").textContent = (s.legText || s.text) + (isRide(s) ? ` · ${s.stopCount}정거장` : "");
+    const mins = s.legMin || s.minutes;
+    li.querySelector("small").textContent = (s.legMark || s.landmark) + (mins ? ` · 약 ${mins}분` : "") + (s.note && !s.legMark ? ` · ⚠ ${s.note}` : "");
     if (isRide(s) && firstRide) {   // 첫 번째로 탈 버스·지하철만 실시간 도착 정보를 붙여요
       firstRide = false;
       const arr = document.createElement("span"); arr.className = "arr"; arr.hidden = true;
@@ -1598,10 +1599,39 @@ function renderChoose() {
     box.appendChild(b);
   });
 }
-function pickRoute(ri) {
+async function pickRoute(ri) {
   cur.ri = ri;
+  const r = cur.routes[ri];
+  // 걷는 구간이 직선(점 2개)이면 먼저 도보 길찾기로 실제 길을 받아요(12-14 현장 테스트 6번). 받는 동안은 위 진행 줄만 보여요.
+  if (!r.walked) await walkLegs(r);
+  if (!cur.routes || cur.routes[cur.ri] !== r) return;   // 그사이 다른 경로를 눌렀어요
   showDetail();
-  useRoute(cur.routes[ri]);
+  useRoute(r);
+}
+// 대중교통 경로 속 직선 걷기 구간 → 실제 길 단계들로 바꿔요. 바꾼 게 있으면 true.
+// 첫 단계(s)에 구간 전체 선을 담고, 나머지(sub)는 미리보기 목록에서 숨겨요. 실패하면 직선 그대로 두고 안내 문구를 바꿔요.
+async function walkLegs(r) {
+  if (r.walked || !API_BASE) return false;
+  r.walked = true;
+  const legs = r.steps.map((s, k) => ({ s, k })).filter(({ s }) => s.mode === "walk" && s.turn !== "arrive" && (s.path || []).length <= 2 && s.meters > 20 && (s.path || []).length);
+  if (!legs.length) return false;
+  const done = await Promise.all(legs.map(async ({ s }) => {
+    const a = s.path[0], b = s.path[s.path.length - 1];
+    try {
+      const d = await api("/walk", { sx: a[0], sy: a[1], ex: b[0], ey: b[1], name: "다음 장소", pref: walkPref() });
+      const ws = (d.steps || []).filter(w => w.turn !== "arrive");
+      if (!ws.length || !(d.path || []).length) throw new Error("no path");
+      const meters = d.totalMeters || ws.reduce((n, w) => n + (w.meters || 0), 0), minutes = d.totalMinutes || Math.max(1, Math.ceil(meters / 67));
+      return ws.map((w, n) => ({ ...w, mode: "walk", path: n ? [] : d.path, ...(n ? { sub: true } : { legText: s.text.replace(/^\d+m/, meters + "m"), legMark: s.landmark, legMin: minutes, legMeters: meters }) }));
+    } catch (e) {
+      return [{ ...s, rough: true, legMark: s.landmark, landmark: `${s.landmark} · 정확한 길을 못 불러왔어요. 주변 안내판을 보며 가세요` }];
+    }
+  }));
+  const out = [];
+  r.steps.forEach((s, k) => { const n = legs.findIndex(l => l.k === k); if (n < 0) out.push(s); else out.push(...done[n]); });
+  legs.forEach(({ s }, n) => { const h = done[n][0]; if (h.legMin) { r.totalMinutes = Math.max(1, r.totalMinutes + h.legMin - (s.minutes || 0)); r.walkMeters = Math.max(0, r.walkMeters + h.legMeters - (s.meters || 0)); } });
+  r.steps = out;
+  return true;
 }
 $("pvOther").onclick = () => showChoose();
 
@@ -1751,11 +1781,11 @@ function updRide(m) { const show = m.getLevel() <= 5; (m._ride || []).forEach(o 
 function drawRoute(m) {
   const objs = [];
   const COLOR = { walk: token("--walk", "#7C3AED"), bus: token("--bus", "#14934A"), subway: token("--subway", "#0F8C7E") };   // 색은 tokens.css에서
-  const parts = cur.mode === "transit" ? cur.steps.filter(s => s.path && s.path.length > 1).map(s => [s.path, COLOR[s.mode] || COLOR.walk, s.mode === "walk"]) : [[cur.path, COLOR.walk, false]];
-  parts.forEach(([pts, color, dashed]) => {
+  const parts = cur.mode === "transit" ? cur.steps.filter(s => s.path && s.path.length > 1).map(s => [s.path, COLOR[s.mode] || COLOR.walk, s.mode === "walk", s.rough]) : [[cur.path, COLOR.walk, false]];
+  parts.forEach(([pts, color, dashed, rough]) => {   // rough: 실제 길을 못 받아 직선으로 둔 걷기(흐리게)
     const line = pts.map(p => LL(p[0], p[1]));
     objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: 12, strokeColor: "#ffffff", strokeOpacity: 1 }));
-    objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: 8, strokeColor: color, strokeOpacity: 1, strokeStyle: dashed ? "shortdash" : "solid" }));
+    objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: 8, strokeColor: color, strokeOpacity: rough ? 0.45 : 1, strokeStyle: dashed ? "shortdash" : "solid" }));
   });
   m._ride = [];
   if (cur.mode === "transit") cur.steps.filter(isRide).forEach(s => {
