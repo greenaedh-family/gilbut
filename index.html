@@ -117,6 +117,7 @@
   .coach.tap .coach-hole { box-shadow: 0 0 0 9999px var(--coach-shade), 0 0 0 3px #FBBF24, 0 0 0 9px rgba(251,191,36,.3), 0 0 26px 8px rgba(251,191,36,.35); animation: coachGlow 1.4s ease-in-out infinite; }
   @keyframes coachGlow { 50% { box-shadow: 0 0 0 9999px var(--coach-shade), 0 0 0 3px #FBBF24, 0 0 0 14px rgba(251,191,36,.18), 0 0 34px 12px rgba(251,191,36,.45); } }
   .coach.nohole { background: var(--coach-shade); }
+  .coach.nohole.fin { background: rgba(12,13,28,.97); }   /* 마무리: 뒤 글씨가 비쳐 겹쳐 보이지 않게 */
   .coach-arw { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
   .coach-arw path { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 4 5; }
   .coach.nohole .coach-arw { display: none; }
@@ -276,9 +277,13 @@
   .pick-head button { font-size: 15px; color: var(--muted); padding: 8px 0 8px 12px; min-height: 40px; }
   .pick-head + .item { border-top: 1px solid var(--line); }
   .quick { position: absolute; left: 12px; top: 12px; z-index: 3; }
-  .pick-card { z-index: 4; }
+  .pick-card { z-index: 4; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   .pick-card b { display: block; font-size: 23px; font-weight: 800; }
   .pick-card small { display: block; font-size: 16px; color: var(--sub); margin: 2px 0 14px; }
+  .pick-links { display: flex; gap: 10px; margin: 0 0 12px; }
+  .pick-links a { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 60px; padding: 0 8px; border-radius: 14px; background: var(--primary-soft); color: var(--primary-strong); font-size: 18px; font-weight: 800; white-space: nowrap; text-decoration: none; }
+  .pick-links a:active { background: var(--press); }
+  .pick-links[hidden], .pick-links a[hidden] { display: none; }
   .map-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--sub); font-size: 18px; }
 
   /* 🎤 말풍선: 예시와 목록을 가리지 않게 검색 칸 아래에 끼워 넣고, 꼬리가 🎤를 가리켜요 */
@@ -680,6 +685,10 @@
   <div class="sheet pick-card safe-bot" id="pickCard" hidden>
     <b id="pickName"></b>
     <small id="pickAddr"></small>
+    <div class="pick-links" id="pickLinks" hidden>
+      <a id="pickCall">📱 전화하기</a>
+      <a id="pickHours" target="_blank" rel="noopener">🕒 운영 시간 보기</a>
+    </div>
     <button class="btn-main" id="pickOk" type="button">도착지로 설정</button>
   </div>
 </section>
@@ -816,9 +825,8 @@
     <p id="arriveName"></p>
     <p class="arrive-note" id="arriveNote" hidden>건물 입구 근처예요.<br>안내판을 보고 들어가세요.</p>
   </div>
-  <div style="padding:0 18px" class="safe-bot">
+  <div style="padding-left:18px;padding-right:18px" class="safe-bot">
     <button class="btn-main" id="doneBtn" type="button">안내 종료</button>
-    <div style="text-align:center"><button class="linkbtn" id="backTripBtn" type="button">돌아가는 길 찾기</button></div>
   </div>
 </section>
 
@@ -974,7 +982,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-15.17";
+const APP_VER = "2026-12-15.18";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1244,7 +1252,7 @@ let pickFromPreview = false;   // 미리보기 위 출발·도착 줄에서 열�
 async function openPicker(which, fromPreview) {
   pickFor = which; pickSel = null; pickMoved = false; pickFromPreview = !!fromPreview;
   $("pickInput").value = ""; $("pickInput").placeholder = which === "from" ? "출발지 검색" : "도착지 검색";
-  $("pickEx").hidden = !API_BASE;
+  $("pickEx").hidden = tourAt < 0;   // 예시 버튼은 사용법 따라 하기에서만(평소엔 🎤 말풍선과 겹쳐 보여서 뺌)
   $("pickOk").textContent = which === "from" ? "출발지로 설정" : "도착지로 설정";
   $("centerPinIc").className = "ppin big " + which; $("centerPinText").textContent = which === "from" ? "출발" : "도착";
   $("pickList").hidden = true; $("pickCard").hidden = true;
@@ -1260,7 +1268,7 @@ async function openPicker(which, fromPreview) {
   m.setCenter(LL(center.x, center.y)); m.setLevel(3);
   // 처음 열 때도 핀 아래 위치와 [설정] 버튼을 바로 보여 줘요(검색하지 않아도 고를 수 있게).
   if (pickFor === which && !pickSel && (center !== SEOUL)) {
-    if (base && !base.here && base.x) showPickCard({ name: base.name, address: base.address || "", x: base.x, y: base.y });
+    if (base && !base.here && base.x) { showPickCard({ name: base.name, address: base.address || "", x: base.x, y: base.y }); fillPickLinks(base); }
     else pickFromCenter(true);
   }
   if (!m._wired) {
@@ -1286,7 +1294,27 @@ function showPickCard(p) {
   pickSel = p;
   $("pickName").textContent = p.name;
   $("pickAddr").textContent = [distText(p.distance), p.address].filter(Boolean).join(" · ");
+  showPickLinks(p);
   $("pickCard").hidden = false;
+}
+// [전화하기]·[운영 시간 보기]: 정보가 있는 곳에서만 보여요. 카카오 정보라 휴대폰에 저장하지 않아요(savePick에 넣지 않음).
+function showPickLinks(p) {
+  const tel = String(p.phone || "").replace(/[^\d+]/g, ""), call = $("pickCall"), hours = $("pickHours");
+  const url = /^https:\/\/place\.map\.kakao\.com\/\d+$/.test(p.url || "") ? p.url : "";
+  call.hidden = tel.length < 7; hours.hidden = !url;
+  if (call.hidden) call.removeAttribute("href"); else call.href = "tel:" + tel;
+  if (url) hours.href = url; else hours.removeAttribute("href");
+  $("pickLinks").hidden = call.hidden && hours.hidden;
+}
+// 최근 검색처럼 저장해 둔 곳은 전화번호가 없으니(저장하지 않아요) 같은 자리·같은 이름을 다시 찾아 버튼만 채워요. 못 찾으면 그대로.
+async function fillPickLinks(p) {
+  if (!API_BASE || !p.x || p.phone || p.url) return;
+  const sel = pickSel;
+  try {
+    const list = (await api("/search", { q: p.name, size: 5, x: p.x, y: p.y, radius: 100 })).places || [];
+    const hit = list.find(r => r.name === p.name && (r.phone || r.url));
+    if (hit && pickSel === sel) showPickLinks(hit);
+  } catch (e) {}
 }
 function choosePick(p, via) {
   pickMoved = false;
@@ -1298,6 +1326,7 @@ function choosePick(p, via) {
   if (!tripId || (pickFor === "to" && tripRouted && p.name !== tripDest)) newTrip();
   if (via === "search") trackSearch(typed, "ok", n);
   showPickCard({ ...p, via, q: via === "search" ? typed : "", foundAt: via === "recent" ? (p.t || null) : Date.now() });
+  if (via === "recent") fillPickLinks(p);
   if (maps.pickMap && p.x) { maps.pickMap.setCenter(LL(p.x, p.y)); maps.pickMap.setLevel(2); }   // 고른 곳은 더 크게(2단계 ≈ 30m, 사용자 결정 2026-12-12)
 }
 async function searchPlaces(q, size) {
@@ -1308,7 +1337,7 @@ async function searchPlaces(q, size) {
 }
 // 최근 검색 기록: 검색창에서 고른 장소(출발·도착 모두) 최대 8개. 글자를 넣기 전에 보여 줘요.
 function savePick(p) {
-  if (!API_BASE || !p || p.here || !p.x) return;
+  if (!API_BASE || tourAt >= 0 || !p || p.here || !p.x) return;   // 연습으로 고른 곳은 남기지 않아요
   const list = load("picks", []).filter(r => r.name !== p.name);
   list.unshift({ name: p.name, address: p.address || "", x: p.x, y: p.y, t: p.foundAt || Date.now() });
   save("picks", list.slice(0, 8));
@@ -1436,7 +1465,7 @@ function runSuggest() {
   clearTimeout(suggTimer);
   const q = $("pickInput").value.trim();
   if (q) hideMicHint();
-  $("pickEx").hidden = !!q || !API_BASE;   // 글자를 넣기 전에만 예시를 보여 줘요
+  $("pickEx").hidden = !!q || tourAt < 0;
   if (!q) { ++suggSeq; suggShown = suggSeq; showRecentPicks(); return; }
   // 목록이 비어 있으면 바로 '찾는 중'을 보여 줘요(그사이 다른 것을 누르지 않게).
   const box = $("pickList");
@@ -2360,6 +2389,18 @@ document.addEventListener("visibilitychange", () => {
   clearTimeout(needFix.t); needFix.t = setTimeout(() => { needFix = false; liveGuide(); askArrived(); }, 8000);
 });
 
+/* 지하철에서 내려 밖으로 나왔는지: 출구가 승강장에서 60m 넘게 떨어진 역이 많아서, 내릴 역 250m 안에서
+   8초 넘게 걷는 빠르기(초속 2m 아래)로 움직이면 나온 것으로 봐요. 새 위치가 안 오면(땅속) 판단하지 않아요. */
+let subSlow = null;
+function subwayOut(s, d) {
+  if (s.mode !== "subway" || d > 250) { subSlow = null; return false; }
+  if (!subSlow || subSlow.s !== s) { subSlow = { s, pos: lastPos, at: Date.now() }; return false; }
+  const sec = (Date.now() - subSlow.at) / 1000;
+  if (subSlow.pos === lastPos || sec < 8) return false;
+  const m = geoDist(subSlow.pos.lng, subSlow.pos.lat, lastPos.lng, lastPos.lat);
+  subSlow = { s, pos: lastPos, at: Date.now() };
+  return sec < 60 && m >= 4 && m / sec < 2;   // 가만히 있으면(신호에 멈춘 열차일 수도) 기다려요
+}
 /* 실시간 나침반: 위쪽 큰 화살표가 다음 지점을 가리켜요. 맞으면 초록, 다른 쪽·경로 이탈이면 빨강.
    다음 지점 15m 안에 오면 자동으로 다음 단계, 도착 20m 안이면 도착 화면. */
 function liveGuide() {
@@ -2385,12 +2426,20 @@ function liveGuide() {
     // 다음 단계로 넘어가는 거리: 걷기 15m, 정류장 도착 25m, 내릴 정류장 60m, 도착 20m
     const near = last ? 20 : isRide(s) ? 60 : isRide(cur.steps[cur.i + 1]) ? 25 : 15;
     if (d < near) { if (navigator.vibrate) navigator.vibrate(150); goStep(cur.i + 1); return; }
+    if (subwayOut(s, d)) {   // 남은 길이 없으면(목적지가 역) 승강장으로 되돌려 보내지 않고 바로 도착
+      const n = cur.steps[cur.i + 1];
+      if (navigator.vibrate) navigator.vibrate(150);
+      if (!n || (n.turn === "arrive" && !(n.meters >= 10))) arrive(); else goStep(cur.i + 1);
+      return;
+    }
   }
   if (isRide(s)) { rideGuide(s); return; }   // 버스·지하철 타는 중(44-guide-ride.js)
   // 길 위에 있으면: 남은 거리는 길을 따라 잰 거리, 화살표는 길을 따라 25m 앞(굽은 길에서도 맞게 가면 초록)
   const onPath = w && w.side <= 35, aim = onPath ? pointAt(Math.min(w.along + 25, w.next)) : t;
   const dWay = onPath ? Math.max(0, w.next - w.along) : d;
   const bt = bannerText(s, onPath ? w.along - (pathIndex().stepAt[cur.i] ?? 0) : null, dWay);
+  // 큰 글이 말하는 바로 그 모퉁이면 '돌아요', 길이 휜 것뿐이면 '굽어요'(큰 글은 왼쪽인데 작은 글은 오른쪽으로 돌라고 해서 헷갈렸어요. 현장 테스트 5차)
+  const turnHere = onPath && cur.i > 0 && w.along - (pathIndex().stepAt[cur.i] ?? 0) < TURNED_M ? turnOf(s) : "";
   const put = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
   if (bt) { put("bnDist", bt.dist); put("bnAct", bt.act); put("bnMark", bt.mark); }
   else put("bnDist", distText(dWay));
@@ -2403,10 +2452,16 @@ function liveGuide() {
   // 모퉁이 앞(12-15 모의 테스트): 화살표는 25m 앞을 가리켜서 꺾기 10m쯤 전부터 어긋나요. 지금 걷는 길 방향(8m 앞)과 맞으면 맞게 가는 거예요.
   let alongOk = false;
   if (onPath && heading != null) {
-    const p0 = pointAt(w.along), p1 = pointAt(Math.min(w.along + 8, pathIndex().total));
-    if (geoDist(Number(p0[0]), Number(p0[1]), Number(p1[0]), Number(p1[1])) > 3) { const rn = (geoBearing(Number(p0[0]), Number(p0[1]), Number(p1[0]), Number(p1[1])) - heading + 360) % 360; alongOk = rn < 30 || rn > 330; }
+    // 8m 앞 방향, 또는 지금 밟고 있는 길(앞뒤 2m) 방향. 모퉁이 바로 앞 몇 m에서는 앞쪽만 보면 벌써 꺾인 방향이라 빨강이 떴어요.
+    alongOk = [[w.along, w.along + 8], [Math.max(0, w.along - 2), w.along + 2]].some(([a, b]) => {
+      const p0 = pointAt(a), p1 = pointAt(Math.min(b, pathIndex().total));
+      if (geoDist(Number(p0[0]), Number(p0[1]), Number(p1[0]), Number(p1[1])) <= 3) return false;
+      const rn = (geoBearing(Number(p0[0]), Number(p0[1]), Number(p1[0]), Number(p1[1])) - heading + 360) % 360; return rn < 30 || rn > 330;
+    });
   }
-  const aimOk = rel != null && (rel < 30 || rel > 330), ok = aimOk || alongOk, wrong = rel != null && rel > 60 && rel < 300 && !alongOk;
+  const aimOk = rel != null && (rel < 30 || rel > 330), ok = aimOk || alongOk, 
+    atEnd = cur.i === cur.steps.length - 1 && d < 15,   // 목적지 바로 옆: 위치가 조금만 흔들려도 방향이 뒤집혀서 방향 경고를 안 해요
+    wrong = rel != null && rel > 60 && rel < 300 && !alongOk && !atEnd;
   // 빨강은 3초 넘게 계속 틀릴 때만(휴대폰을 잠깐 옆으로 들거나 위치가 튈 때는 참아요)
   const bad = off || wrong;
   if (!bad) badSince = 0; else if (!badSince) { badSince = Date.now(); setTimeout(liveGuide, WARN_MS + 100); }
@@ -2427,7 +2482,7 @@ function liveGuide() {
   c.textContent = "↑";
   setRot(c, rel);
   bn.className = "banner" + (red ? " off" : ok ? " ok" : "");
-  live.textContent = offShown ? "⚠ 길에서 벗어났어요. 화살표 쪽으로 가세요" : aimOk ? "✔ 방향이 맞아요" : ok ? bt && bt.dist === "지금" ? "✔ 방향이 맞아요" : `✔ 방향이 맞아요 · 곧 ${rel < 180 ? "오른쪽" : "왼쪽"}으로 돌아요` : (rel < 180 ? "↻ 오른쪽으로 돌아 주세요" : "↺ 왼쪽으로 돌아 주세요");
+  live.textContent = offShown ? "⚠ 길에서 벗어났어요. 화살표 쪽으로 가세요" : atEnd && !aimOk ? "거의 다 왔어요. 주변을 살펴보세요" : aimOk ? "✔ 방향이 맞아요" : ok ? bt && bt.dist === "지금" ? "✔ 방향이 맞아요" : `✔ 방향이 맞아요 · 곧 ${rel < 180 ? "오른쪽" : "왼쪽"}으로 ${turnHere === (rel < 180 ? "right" : "left") ? "돌아요" : "굽어요"}` : (rel < 180 ? "↻ 오른쪽으로 돌아 주세요" : "↺ 왼쪽으로 돌아 주세요");
 }
 
 /* 출발 방향 모달 */
@@ -2581,7 +2636,7 @@ $("askNo").onclick = async () => {
     const d = await api("/walk", { sx: from.x, sy: from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name, pref: walkPref() });
     if (!guiding || cur !== was) return;
     if (!(d.steps || []).length || !(d.path || []).length) throw new Error();
-    cur = { ...cur, back: cur.back || cur.from, from, mode: "walk", routes: null, ri: 0, steps: d.steps, path: d.path, i: 0, bearing: d.startBearing ?? null, minutes: d.totalMinutes, meters: d.totalMeters };
+    cur = { ...cur, from, mode: "walk", routes: null, ri: 0, steps: d.steps, path: d.path, i: 0, bearing: d.startBearing ?? null, minutes: d.totalMinutes, meters: d.totalMeters };
     resetNotices(); arriveSeen = false; follow = true;
     drawGuideMap(); goStep(0);
   } catch (e) { if (guiding && cur === was) { toast("길을 다시 못 찾았어요. 지도에서 도착 핀을 보고 가세요."); liveGuide(); } }
@@ -2804,12 +2859,6 @@ function endTrip() {
   show("home"); renderHome(); locateHere();
 }
 $("doneBtn").onclick = endTrip;
-$("backTripBtn").onclick = () => {
-  const b0 = cur.back || cur.from, back = b0 && b0.x ? { name: b0.name === "현재 위치" ? "출발했던 곳" : b0.name, address: b0.address || "", x: b0.x, y: b0.y } : null;
-  origin = HERE; dest = back;
-  if (!dest) { show("home"); renderHome(); toast("돌아갈 곳을 도착지로 골라 주세요."); return; }
-  goPreview();
-};
 
 /* ===== 새로고침해도 이어가기 =====
    경로 자체는 저장하지 않고(카카오 정책) 출발·도착 좌표, 단계, 화면만 이 탭에 기억해요. */
@@ -2899,8 +2948,9 @@ const TOUR = [
   { el: () => $("pvRoutes").querySelector("button"), wait: routeSettled, bail: routeBail, skip: () => !vis("pvChoose"), extra: true,
     text: "<em>하나를 골라</em> 눌러 보세요<small>가는 길이 여러 개예요</small>", tap: true },
   { el: "startBtn", wait: () => vis("pvActions") && !$("startBtn").disabled, bail: routeBail,
-    text: "<em>[안내 시작]</em>을 눌러 보세요<small>길이 나왔어요. 한 걸음씩 알려 드려요</small>", tap: true },
-  { el: "endBtn", last: true, text: "잘 하셨어요! 🎉<small>이제 화살표를 따라 걸으시면 돼요. 그만하려면 [종료]를 눌러요</small>" },
+    text: "<em>[안내 시작]</em>을 눌러 보세요<small>길이 나왔어요. 한 걸음씩 알려 드려요</small>", tap: true, dry: true },
+  // 연습에서는 진짜 안내를 켜지 않아요(방향 맞추기 창과 겹쳤고, 연습한 곳으로 안내가 이어졌어요. 현장 테스트 5차) → 검색 화면으로
+  { last: true, text: "잘 하셨어요! 🎉<small>연습은 여기까지예요.<br>이제 가고 싶은 곳을 찾아 보세요</small>" },
 ];
 let tourAt = -1, tourTimer = null, tourWait = false, tourEnd = "";
 const tourEl = s => !s.el ? null : typeof s.el === "function" ? s.el() : $(s.el);
@@ -2914,7 +2964,8 @@ function startTour() {
 function endTour(done) {
   if (tourAt < 0) return;
   track(done ? "tour_done" : "tour_skip", { extra: { step: tourAt + 1 } });
-  $("coach").hidden = true; clearInterval(tourTimer); save("tourDone", true); tourAt = -1;
+  $("coach").hidden = true; clearInterval(tourTimer); save("tourDone", true); tourAt = -1; $("pickEx").hidden = true;
+  if (done) { dest = null; origin = HERE; show("home"); renderHome(); openPicker("to"); }   // 연습한 곳은 지우고 빈 검색 화면으로
 }
 function finishTour(text) { tourEnd = text; tourAt = TOUR.length - 1; drawTour(); }   // 중간에 마무리 말풍선으로
 function drawTour() {
@@ -2925,10 +2976,10 @@ function drawTour() {
   const counted = TOUR.filter(x => !x.last && !x.extra), n = TOUR.slice(0, tourAt).filter(x => !x.last && !x.extra).length + 1;
   $("coachStep").textContent = s.last ? "" : `${Math.min(n, counted.length)} / ${counted.length}`;
   $("coachDots").innerHTML = counted.map((_, i) => `<i class="${i === Math.min(n, counted.length) - 1 || (s.last && i === counted.length - 1) ? "on" : ""}"></i>`).join("");
-  const tapNow = !tourWait && !!s.tap; $("coach").classList.toggle("tap", tapNow); $("coachHand").hidden = !tapNow;
+  const tapNow = !tourWait && !!s.tap; $("coach").classList.toggle("tap", tapNow); $("coach").classList.toggle("fin", !!s.last); $("coachHand").hidden = !tapNow;
   $("coachText").innerHTML = tourWait ? "⏳ 찾는 중이에요<small>잠시만 기다려 주세요</small>" : (s.last && tourEnd) || s.text;   // 위 고정 문구만 넣어요
   $("coachNext").hidden = tourWait || !!s.tap; $("coachTap").hidden = tourWait || !s.tap; $("coachSkip").hidden = !!s.last;
-  $("coachNext").textContent = s.last ? "알겠어요" : "다음 ›";
+  $("coachNext").textContent = s.last ? "가고 싶은 곳 찾기" : "다음 ›";
   placeTour();
 }
 function placeTour() {
@@ -2969,7 +3020,8 @@ $("coach").onclick = e => {
   const hit = document.elementFromPoint(e.clientX, e.clientY);
   $("coach").style.pointerEvents = "";
   const btn = hit && hit.closest("button"); if (!btn) return;
-  btn.click(); setTimeout(nextTour, 350);   // 화면이 바뀐 뒤에 다음 말풍선
+  if (!s.dry) btn.click();
+  setTimeout(nextTour, s.dry ? 0 : 350);   // 화면이 바뀐 뒤에 다음 말풍선
 };$("tourAgain").onclick = () => startTour();
 $("tourAgain").hidden = !API_BASE;
 
