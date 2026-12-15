@@ -280,6 +280,17 @@
   .pick-card b { display: block; font-size: 23px; font-weight: 800; }
   .pick-card small { display: block; font-size: 16px; color: var(--sub); margin: 2px 0 14px; }
   .map-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--sub); font-size: 18px; }
+
+  /* 🎤 말풍선: 예시와 목록을 가리지 않게 검색 칸 아래에 끼워 넣고, 꼬리가 🎤를 가리켜요 */
+  .mic-hint { position: relative; display: flex; align-items: center; flex: none; margin: 6px 12px 10px; background: var(--ink); border-radius: 14px; animation: micHintIn .25s ease-out; }
+  .mic-hint[hidden] { display: none; }
+  .mic-hint::before { content: ""; position: absolute; right: 15px; top: -9px; border: 10px solid transparent; border-top-width: 0; border-bottom-color: var(--ink); }
+  .mic-hint-go { flex: 1; text-align: left; padding: 11px 0 12px 16px; color: var(--on-color); line-height: 1.4; }
+  .mic-hint-go b { display: block; font-size: 19px; font-weight: 800; }
+  .mic-hint-go span { font-size: 18px; }
+  .mic-hint-x { flex: none; width: 48px; height: 48px; color: var(--on-color); font-size: 18px; }
+  @keyframes micHintIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .mic-hint { animation: none; } }
 /* 3. 길 미리보기 */
   #pvMsg:empty { display: none; }
   /* 3. 경로 미리보기 */
@@ -519,9 +530,9 @@
   .inapp-help { margin-top: 10px; font-size: 15px; background: var(--surface); border-radius: 8px; padding: 10px; }
 /* 지도 위 내 위치 표시 */
   /* 지도 위 표시 */
-  .me { position: relative; width: 34px; height: 34px; }
-  .me i { position: absolute; inset: 6px; border-radius: 50%; background: var(--me); border: 4px solid var(--on-color); box-shadow: 0 0 0 4px var(--me-halo); }
-  .me b { position: absolute; left: 50%; top: -12px; margin-left: -9px; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 16px solid var(--me); }
+  .me { position: relative; width: 48px; height: 48px; }   /* 12-15: 34 → 48px(현장 테스트 3차 5번) */
+  .me i { position: absolute; inset: 9px; border-radius: 50%; background: var(--me); border: 5px solid var(--on-color); box-shadow: 0 0 0 6px var(--me-halo); }
+  .me b { position: absolute; left: 50%; top: -19px; margin-left: -14px; border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 24px solid var(--me); }
   .me.nohead b { display: none; }
 /* ===== 입체감(시안 E2) =====
    카드는 테두리 대신 그림자 두 겹 + 유리 느낌, 주 버튼은 보라 그러데이션.
@@ -653,6 +664,10 @@
     <button class="iconbtn" id="pickBack" type="button" aria-label="뒤로">←</button>
     <input id="pickInput" type="search" autocomplete="off" placeholder="도착지 검색" aria-label="장소 검색">
     <button class="iconbtn" id="micBtn" type="button" aria-label="말로 찾기">🎤</button>
+  </div>
+  <div class="mic-hint" id="micHint" hidden>
+    <button class="mic-hint-go" id="micHintGo" type="button"><b>음성 검색도 가능해요</b><span>예) “여기서 가까운 공원 찾아줘”</span></button>
+    <button class="mic-hint-x" id="micHintX" type="button" aria-label="도움말 닫기">✕</button>
   </div>
   <div class="pick-ex" id="pickEx" hidden><span>예시</span><button class="chip" type="button">가까운 공원</button><button class="chip" type="button">가까운 칼국수</button></div>
   <div class="pick-body">
@@ -959,7 +974,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-15.16";
+const APP_VER = "2026-12-15.17";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1234,6 +1249,7 @@ async function openPicker(which, fromPreview) {
   $("centerPinIc").className = "ppin big " + which; $("centerPinText").textContent = which === "from" ? "출발" : "도착";
   $("pickList").hidden = true; $("pickCard").hidden = true;
   show("picker");
+  hideMicHint(); showMicHint();
   showRecentPicks();
   setTimeout(() => $("pickInput").focus(), 50);
   const base = (which === "from" ? origin : dest);
@@ -1419,6 +1435,7 @@ let suggSeq = 0, suggTimer = null, suggShown = 0;
 function runSuggest() {
   clearTimeout(suggTimer);
   const q = $("pickInput").value.trim();
+  if (q) hideMicHint();
   $("pickEx").hidden = !!q || !API_BASE;   // 글자를 넣기 전에만 예시를 보여 줘요
   if (!q) { ++suggSeq; suggShown = suggSeq; showRecentPicks(); return; }
   // 목록이 비어 있으면 바로 '찾는 중'을 보여 줘요(그사이 다른 것을 누르지 않게).
@@ -1512,8 +1529,24 @@ if (IN_APP && API_BASE) {
     setTimeout(() => { if (!document.hidden) { $("inAppHelp").textContent = `안 열리면: ${how}을(를) 눌러 주세요.`; $("inAppHelp").hidden = false; } }, 1500);
   };
 }
+/* 🎤 말풍선(12-15 사용자와 정함): 따라 하기가 끝난 뒤 혼자 검색 화면을 열 때 보여 줘요.
+   앱을 열 때마다 한 번, 모두 3번까지. 🎤를 써 봤거나 말로 찾기가 안 되는 브라우저면 안 보여요. 글자를 치거나 🎤를 누르면 사라져요. */
+let micHinted = false;
+function showMicHint() {
+  if (!API_BASE || micHinted || tourAt >= 0 || !load("tourDone", false) || !SR || IN_APP || load("micUsed", false)) return;
+  const n = load("micHint", 0); if (n >= 3) return;
+  micHinted = true; save("micHint", n + 1); $("micHint").hidden = false;
+}
+function hideMicHint() {
+  if ($("micHint").hidden) return;
+  $("micHint").hidden = true;
+  const m = maps.pickMap; if (m) { const c = m.getCenter(); m.relayout(); m.setCenter(c); }   // 지도 칸이 커졌어요
+}
+$("micHintX").onclick = hideMicHint;
+$("micHintGo").onclick = () => $("micBtn").click();
 let rec = null;
 $("micBtn").onclick = () => {
+  hideMicHint(); save("micUsed", true);
   if (IN_APP) {
     const [, app, how] = IN_APP_INFO;
     toast(`${app} 안에서는 🎤 말로 찾기가 안 돼요. ${how}을(를) 눌러 ${IOS ? "Safari" : "크롬"}에서 열어 주세요. 지금은 ${KEYBOARD_TIP}`);
@@ -2858,7 +2891,7 @@ const routeBail = () => {
 const TOUR = [
   { el: "fromField", text: "여기는 <em class=\"v\">출발</em>하는 곳이에요<small>지금 계신 곳이 자동으로 입력되니 변경을 원하시면 눌러서 찾아 주세요</small>" },
   { el: "toField", text: "<em>여기를 눌러</em><br>가고 싶은 곳을 찾아요<small>직접 눌러 보세요</small>", tap: true },
-  // 말로 찾기 단계는 12-15에 뺐어요(흐름을 끊음) → 검색 화면 말풍선으로 옮길 예정(기획 협의 뒤)
+  // 말로 찾기 단계는 12-15에 뺐어요(흐름을 끊음) → 검색 화면 말풍선(22-voice-inapp.js showMicHint)으로 옮겼어요
   { el: "pickEx", text: "<em>예시를 하나</em> 눌러 보세요<small>연습이에요. 진짜로 가지 않아요</small>", tap: true },
   { el: firstResult, wait: firstResult, text: "<em>맨 위 장소</em>를 눌러 보세요<small>찾은 곳이 나왔어요</small>", tap: true,
     bail: () => { const it = $("pickList").querySelector(".item"); return it && /^(🔍|📶)/.test(it.textContent) ? "잘 하셨어요! 🎉<small>이번엔 찾지 못했어요. 인터넷을 확인하거나 다른 이름으로 찾아 보세요.</small>" : ""; } },
