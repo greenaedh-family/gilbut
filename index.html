@@ -1024,7 +1024,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-15.19";
+const APP_VER = "2026-12-15.20";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1723,7 +1723,13 @@ function drawNearby(kind, d) {
   if (d.state === "far") { body.append(nearNote("🏠", "<b>걸어갈 만한 거리(2km)에는 쉼터가 없어요.</b><br>가장 가까운 곳을 보여 드릴게요.")); shelterCount("view", kind, "far", d); }
   else if (v.lead) body.append(nearEl("near-lead", v.lead, "p"));
   if (d.places.length) {
-    const l = nearEl("list"); d.places.forEach(p => l.append(nearItem(v.icon, p))); body.append(l);
+    // 쉼터는 '오래 쉬기 편한 곳'(주민센터·복지관)과 나머지를 제목으로 나눠요. 안 나누면 거리 순서가 뒤섞여 보여요.
+    const a = d.places.filter(p => p.first), b = d.places.filter(p => !p.first);
+    [a, b].forEach((g, i) => {
+      if (!g.length) return;
+      if (a.length) body.append(nearEl("near-sub", i ? "다른 가까운 쉼터" : "오래 쉬기 편한 곳"));
+      const l = nearEl("list"); g.forEach(p => l.append(nearItem(v.icon, p))); body.append(l);
+    });
   } else body.append(nearNote("🔍", v.empty));
   if (shelter) body.append(nearEl("near-foot", "쉬는 날과 시간은 다를 수 있어요. 가기 전에 확인해 보세요.", "p"));
   if (d.state === "far") nearElse(body);
