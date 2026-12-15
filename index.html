@@ -414,6 +414,53 @@
   .ask-ic { font-size: 72px; line-height: 1; margin-bottom: 8px; }
   .ask h2 { line-height: 1.35; margin-bottom: 18px; word-break: keep-all; }
   .btn-ask { width: 100%; min-height: 58px; margin: 10px 0 14px; border-radius: 14px; font-size: 20px; font-weight: 800; color: var(--ink); background: var(--primary-soft); }
+
+  /* 정류장 패널: 버스·지하철 단계에서만 지도 아래 */
+  .stops { --line-c: var(--bus); flex: none; background: var(--surface); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 14px rgba(0,0,0,.12); padding: 0 16px 10px; position: relative; z-index: 4; display: flex; flex-direction: column; min-height: 0; }
+  .stops[hidden] { display: none; }
+  .stops.subway { --line-c: var(--subway); } .stops.town { --line-c: var(--town); }
+  .st-head { touch-action: none; padding-top: 8px; }
+  .st-head::before { content: ""; display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 8px; }
+  .st-route { font-size: 17px; font-weight: 700; color: var(--sub); line-height: 1.3; word-break: keep-all; }
+  .st-row { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
+  .st-now { flex: 1; min-width: 0; font-size: 22px; font-weight: 800; line-height: 1.25; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+  .st-now.last { color: var(--line-c); }
+  .st-all { flex: none; min-height: 48px; padding: 0 14px; border-radius: 24px; background: var(--line-c); color: var(--on-color); font-size: 17px; font-weight: 800; white-space: nowrap; }
+  .st-all[hidden] { display: none; }
+  .st-all.bounce { animation: stBounce 1.4s ease-in-out 3; }
+  @keyframes stBounce { 0%, 60%, 100% { transform: none; } 20% { transform: translateY(-9px); } 40% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .st-note { font-size: 16px; color: var(--sub); line-height: 1.35; word-break: keep-all; }
+  .guide-map ~ .stops + .gbar { position: relative; z-index: 5; }
+  #guide.riding .bn-mark { display: none; }
+  #guide.riding #compassBtn { display: none; }
+  /* 펼쳤을 때: 목록이 넓게 보이도록 위 칸을 줄여요 */
+  #guide.stops-open .bn-live { display: none; }
+  #guide.stops-open .banner { padding: 8px 14px; }
+  #guide.stops-open .compass { width: 56px; height: 56px; font-size: 34px; }
+  #guide.stops-open .bn-dist { font-size: 28px; }
+  #guide.stops-open .bn-act { font-size: 19px; margin: 0; }
+  #guide.stops-open .guide-map { display: none; }
+  #guide.stops-open .stops { flex: 1; box-shadow: none; border-radius: 0; }
+  .st-list { position: relative; list-style: none; margin: 4px 0 8px; padding: 0; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .st-list[hidden] { display: none; }
+  .st-list li { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 50px; padding: 8px 4px 8px 46px; }
+  .st-list li::before { content: ""; position: absolute; left: 17px; top: 0; bottom: 0; width: 6px; background: var(--line-c); }
+  .st-list li.past::before { background: #C9CBD6; }
+  .st-list li.start::before { top: 50%; } .st-list li.end::before { bottom: auto; height: 25px; }
+  .st-list li i { position: absolute; left: 12px; top: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); border: 4px solid var(--line-c); }
+  .st-list li.past i { border-color: #A9ACBC; }
+  .st-list li b { font-size: 21px; font-weight: 700; color: var(--ink); line-height: 1.3; word-break: keep-all; }
+  .st-list li.past b { color: #6B6E80; font-weight: 500; }
+  .st-list li.end b { font-weight: 900; color: var(--line-c); }
+  .st-list li em { font-style: normal; font-size: 15px; font-weight: 800; color: var(--on-color); background: var(--line-c); border-radius: 8px; padding: 2px 8px; }
+  .st-list li.past em { background: #6B6E80; }
+  .st-list li small { flex-basis: 100%; font-size: 17px; color: var(--sub); }
+  .st-list li.here { background: linear-gradient(90deg, transparent 8px, var(--bg) 8px); border-radius: 12px; }
+  .st-list li.here i { left: 3px; top: 8px; width: 34px; height: 34px; border: 0; background: var(--surface); box-shadow: 0 2px 6px rgba(0,0,0,.25); font-style: normal; font-size: 24px; line-height: 34px; text-align: center; }
+  .st-list li.here b { font-size: 18px; font-weight: 800; color: var(--line-c); }
+  .st-list li.here.dim i { opacity: .55; }
+  .st-list .fold button { min-height: 44px; font-size: 18px; font-weight: 700; color: var(--sub); }
+  @media (prefers-reduced-motion: reduce) { .st-all.bounce { animation: none; } }
 /* 5. 도착 */
   /* 5. 도착 */
   .arrive { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 8px; }
@@ -707,6 +754,15 @@
     <button class="mapbtn me-btn" id="meBtn" type="button">◎ 내 위치</button>
     <button class="mapbtn rot-btn" id="rotBtn" type="button"><span aria-hidden="true">🧭</span><b id="rotTxt">북쪽이 위</b></button>
   </div>
+  <!-- 정류장 패널(버스·지하철 단계에서만) -->
+  <div class="stops" id="stopPanel" hidden>
+    <div class="st-head" id="stHead">
+      <div class="st-route" id="stRoute"></div>
+      <div class="st-row"><div class="st-now" id="stNow"></div><button class="st-all" id="stAll" type="button" aria-expanded="false" aria-controls="stList">전체 보기 ⌃</button></div>
+    </div>
+    <ol class="st-list" id="stList" hidden></ol>
+    <div class="st-note" id="stNote"></div>
+  </div>
   <div class="gbar safe-bot">
     <div class="rem"><b id="remMain">-</b><span id="remSub"></span></div>
     <button class="stepbtn" id="prevStep" type="button" aria-label="이전 단계">◀</button>
@@ -812,7 +868,7 @@ const SAMPLE_PLACES = [
 ];
 const ARROWS = { straight: "↑", left: "←", right: "→", cross: "🚶", arrive: "🏁", bus: "🚌", subway: "🚇" };
 const isRide = s => s && (s.turn === "bus" || s.turn === "subway");
-const stName = (s, n) => s && s.mode === "subway" && n && !/역$/.test(n) ? n + "역" : n;   // 지하철은 '반포' → '반포역'
+const stName = (s, n) => s && s.mode === "subway" && n ? n.replace(/^([^()]*[^역()])(\(.*\))?$/, "$1역$2") : n;   // '삼성(무역센터)' → '삼성역(무역센터)'.   // 지하철은 '반포' → '반포역'
 const HERE = { here: true, name: "현재 위치" };
 
 /* ===== 상태 ===== */
@@ -903,7 +959,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-15.15";
+const APP_VER = "2026-12-15.16";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1903,7 +1959,7 @@ function drawStep() {
   $("bnDist").textContent = bt ? bt.dist : s.turn === "arrive" ? "도착 근처" : isRide(s) ? `${s.stopCount}정거장` : (s.meters >= 10 ? distText(s.meters) : "");
   $("compass").textContent = (bt && bt.icon) || ARROWS[s.turn] || "↑"; clearRot($("compass"));
   $("banner").className = "banner" + (isRide(s) ? " ride" : "");
-  ride = null;
+  ride = null; paintStops();
   if (arrTimer) startArrival();
   $("prevStep").style.opacity = cur.i === 0 ? .35 : 1;
   drawRemain(null);
@@ -2533,12 +2589,13 @@ function rideFix(r) {
   };
   let best = find(r.along - 50);
   if (!best || best.side > far) best = find(0);   // 위치가 앞으로 잘못 튀었던 경우: 처음부터 다시 맞춰요
+  r.side = best ? best.side : null;   // 노선에서 떨어진 거리(정류장 패널이 써요)
   if (!best || best.side > far) return null;
   r.along = best.along; r.fixAt = Date.now();
   return r.along;
 }
 // 내릴 곳이 몇 번째 뒤인지: 0 = 이번 정류장, 1 = 다음 정류장, 2 = 2정류장 뒤
-function stopsLeft(r) { return r.stops.length - 1 - Math.max(1, r.stops.filter(a => a < r.along - PASS_M).length); }
+function stopsLeft(r, along = r.along) { return r.stops.length - 1 - Math.max(1, r.stops.filter(a => a < along - PASS_M).length); }
 const stopWord = s => s.mode === "subway" ? "역" : "정류장";
 const alightName = s => stName(s, s.alight);
 function alightNotice(s, left) {
@@ -2552,11 +2609,13 @@ function alightNotice(s, left) {
   showNotice(`alight${cur.i}-${left}`, { kind: s.mode, icon: "🔔", big: t[0], small: t[1], foot: "실제 안내 방송을 꼭 확인해 주세요" });
 }
 // 위치를 받을 때마다 liveGuide가 불러요
-function rideGuide(s) {
+function rideGuide(s) { rideNow(s); paintStops(); }
+function rideNow(s) {
   const bn = $("banner"), c = $("compass"), live = $("bnLive"), r = rideOf(s);
   bn.className = "banner ride"; c.textContent = ARROWS[s.turn]; clearRot(c);
   const atBoard = geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) < 80;
   if (atBoard) {
+    $("bnDist").textContent = `${s.stopCount}정거장`; $("bnAct").textContent = s.text;   // 아직 안 탔어요: 무엇을 타는지
     r.along = 0; r.fixAt = Date.now(); drawRemain(s.meters || r.len);
     live.textContent = `${stName(s, s.board)}에서 ${s.mode === "bus" ? s.line + "번 버스를" : s.line + " 열차를"} 기다리세요` + (s.stopCount === 1 ? ` · 타면 바로 다음 ${stopWord(s)}에서 내려요` : "");
     return;
@@ -2569,6 +2628,7 @@ function rideGuide(s) {
     return;
   }
   const left = stopsLeft(r);
+  $("bnArr").hidden = true;   // 탔으면 도착 정보는 필요 없어요
   $("bnDist").textContent = left === 0 ? `이번 ${stopWord(s)}` : left === 1 ? `다음 ${stopWord(s)}` : `${left}${s.mode === "subway" ? "정거장" : "정류장"} 뒤`;   // 알림 창과 같은 말로
   $("bnAct").textContent = `${alightName(s)}에서 내리기`;
   drawRemain((s.meters || r.len) * (1 - a / (r.len || 1)));
@@ -2589,10 +2649,113 @@ function rideByTime() {
   showNotice(`alight${cur.i}-t`, { kind: "subway", icon: "🔔", big: min >= 0.5 ? `약 ${about}분 뒤 내릴 차례예요` : "곧 내릴 차례예요", small: `안내 방송을 들어 주세요 · ${alightName(s)}`, foot: "땅속이라 시간으로 짐작했어요. 실제와 다를 수 있어요" });
 }
 setInterval(rideByTime, 5000);
+/* ===== 정류장 패널 (기획안 12-14 3번, 12-15 만듦) =====
+   버스·지하철 단계에서만 지도 아래에 나와요. 접힘: 탄 곳 → 내릴 곳 / 이번 정류장 / 안내 문구 / [전체 보기]. 펼침: 정류장 전체와 지금 위치.
+   '내릴 곳까지 n정거장'은 위 칸에 이미 있어서 뺐어요(숫자가 두 번 나오면 헷갈려요).
+   정류장 이름은 서버가 줘요(s.stops). 옛 서버라 없으면 [전체 보기] 없이 탄 곳·내릴 곳만 보여요. */
+const STOPS_NOTE = "통신이 좋지 않으면 실제와 다를 수 있어요. 꼭 안내 방송과 안내판을 직접 확인해 주세요.";
+let stopsFor = null, stopsOpen = false, stopsPast = false, stopsHold = 0, stopsSig = "";
+const stopNames = s => Array.isArray(s.stops) && s.stops.length === (s.stopCount || 0) + 1 ? s.stops : null;
+function stopsState(s) {
+  const r = rideOf(s), n = r.stops.length - 1, lost = (Date.now() - r.fixAt) / 1000, far = 80;
+  const at = along => ({ k: n - stopsLeft(r, along), on: along - r.stops[n - stopsLeft(r, along) - 1] <= PASS_M });   // k: 지금 다가가는 정류장 번호, on: 바로 앞 정류장에 서 있음
+  if (s.mode === "subway" && lost > 30 && s.minutes) {   // 땅속: 시간으로 짐작. 짐작으로는 '내려요'라고 안 해요
+    const g = at(Math.min(r.len, r.along + r.len * lost / 60 / s.minutes));
+    return { st: "guess", ...g, end: g.k === n && n > 1, n };
+  }
+  if (r.along <= far) return { st: "wait", k: 0, n };
+  return { st: r.side > 500 ? "off" : lost > 60 ? "lost" : "ride", ...at(r.along), n };
+}
+function paintStops() {
+  const s = guiding && cur.steps[cur.i], box = $("stopPanel");
+  if (!s || !isRide(s)) {
+    if (!box.hidden) { box.hidden = true; $("guide").classList.remove("riding"); openStops(false); }
+    stopsFor = null; return;
+  }
+  const names = stopNames(s), x = stopsState(s), w = stopWord(s);
+  if (stopsFor !== s) {
+    stopsFor = s; stopsPast = false; stopsSig = ""; openStops(false);
+    box.className = "stops " + (s.mode === "subway" ? "subway" : s.lineType === "마을" ? "town" : "bus");
+    box.hidden = false; $("guide").classList.add("riding");
+    $("stRoute").textContent = `${stName(s, s.board)} → ${alightName(s)}`;
+    $("stAll").hidden = !names;
+    setTimeout(relayoutGuide, 0);
+    if (names) hintStops(s);
+  }
+  const nm = k => names ? stName(s, names[k]) : k === x.n ? alightName(s) : k === 1 && s.next ? stName(s, s.next) : "";
+  const last = x.st !== "guess" && x.k === x.n && x.k > 0, now = $("stNow");
+  now.textContent = x.st === "wait" ? `타는 곳: ${stName(s, s.board)}`
+    : x.end ? `곧 내릴 역이에요 (짐작)`
+    : !nm(x.k) ? `내릴 곳: ${alightName(s)}`
+    : `이번 ${w}: ${nm(x.k)}` + (last ? " (내려요)" : x.st === "guess" ? " (짐작)" : x.st === "lost" ? " (확인 중)" : "");
+  now.classList.toggle("last", last);
+  $("stNote").textContent = x.st === "off" ? `⚠ 노선에서 멀어졌어요. ${s.mode === "bus" ? "버스 번호" : "열차 방향"}가 맞는지 확인해 주세요.` : STOPS_NOTE;
+  if (stopsOpen && names) drawStops(s, names, x);
+}
+function drawStops(s, names, x) {
+  const sig = [x.st, x.k, x.on, stopsPast].join(), list = $("stList");
+  if (sig !== stopsSig) {
+    stopsSig = sig; list.innerHTML = "";
+    const row = (text, cls, tag) => {
+      const li = document.createElement("li"); li.className = cls; li.append(document.createElement("i"));
+      const b = document.createElement("b"); b.textContent = text; li.append(b);
+      if (tag) { const t = document.createElement("em"); t.textContent = tag; li.append(t); }
+      list.append(li); return li;
+    };
+    const here = () => { row(x.st === "guess" ? "지금 이쯤이에요 (짐작)" : x.st === "lost" || x.st === "off" ? "위치를 찾는 중이에요" : "지금 여기예요", "here" + (x.st === "ride" ? "" : " dim")).firstChild.textContent = ARROWS[s.turn]; };
+    const fold = x.k > 5;   // 지난 정류장이 4개 넘으면 접어요(탄 곳과 방금 지난 곳은 남겨요)
+    names.forEach((name, i) => {
+      if (fold && i >= 1 && i <= x.k - 2) {
+        if (i === 1) {
+          const li = document.createElement("li"), b = document.createElement("button"); li.className = "past fold"; b.type = "button";
+          b.textContent = stopsPast ? "지난 정류장 접기 ⌃" : `지난 ${stopWord(s)} ${x.k - 2}개 ⌄`;
+          b.onclick = () => { stopsPast = !stopsPast; stopsHold = Date.now() + 10000; paintStops(); };
+          li.append(document.createElement("i"), b); list.append(li);
+        }
+        if (!stopsPast) return;
+      }
+      const end = i === names.length - 1;
+      const li = row(stName(s, name), (i < x.k ? "past " : "") + (end ? "end" : i === 0 ? "start" : ""), i === 0 ? "승차" : end ? "하차" : "");
+      if (end) { const m = walkAfter(); if (m >= 10) { const d = document.createElement("small"); d.textContent = `🚶 내려서 ${distText(m)} 걷기`; li.append(d); } }
+      if (x.k > 0 && i === x.k - 1) here();
+    });
+  }
+  const h = list.querySelector(".here") || list.firstChild;
+  if (h && Date.now() > stopsHold) list.scrollTop = Math.max(0, h.offsetTop - list.clientHeight / 2);   // 지금 위치가 가운데로
+}
+function walkAfter() { let m = 0; for (let k = cur.i + 1; k < cur.steps.length && !isRide(cur.steps[k]); k++) m += cur.steps[k].meters || 0; return m; }
+function openStops(on) {
+  if (on === stopsOpen) return;
+  stopsOpen = on; stopsHold = 0; stopsSig = "";
+  $("guide").classList.toggle("stops-open", on); $("stList").hidden = !on;
+  $("stAll").textContent = on ? "접기 ⌄" : "전체 보기 ⌃"; $("stAll").setAttribute("aria-expanded", String(on));
+  if (on) { $("stAll").classList.remove("bounce"); $("tip").hidden = true; paintStops(); track("stops_open", { mode: cur.mode }); }
+  else setTimeout(() => { relayoutGuide(); if (follow && lastPos && maps.guideMap) maps.guideMap.setCenter(LL(lastPos.lng, lastPos.lat)); }, 0);
+}
+// 처음 3번 탈 때만 버튼이 튀고, 맨 처음에는 말풍선도 보여 줘요
+function hintStops(s) {
+  const n = load("stopsHint", 0);
+  $("stAll").classList.toggle("bounce", n < 3);
+  if (n < 3) save("stopsHint", n + 1);
+  setTimeout(() => {
+    if (stopsFor !== s || stopsOpen || modalOpen) return;
+    showTip("stops", $("stAll"), "[전체 보기]를 눌러서 정류장을 모두 볼 수 있어요.");
+    const t = $("tip"); if (!t.hidden && $("tipText").textContent.startsWith("[전체 보기]")) t.style.top = ($("stopPanel").getBoundingClientRect().top - t.offsetHeight - 8) + "px";   // 아래쪽 버튼이라 말풍선은 위로
+  }, 600);
+}
+$("stAll").onclick = () => openStops(!stopsOpen);
+["touchstart", "wheel", "pointerdown"].forEach(e => $("stList").addEventListener(e, () => { stopsHold = Date.now() + 10000; }, { passive: true }));
+{ // 손잡이를 위로 끌면 펼치고 아래로 끌면 접어요
+  let y0 = null; const head = $("stHead");
+  head.addEventListener("pointerdown", e => { y0 = e.clientY; });
+  head.addEventListener("pointerup", e => { if (y0 == null || e.target.closest("button")) { y0 = null; return; } const d = e.clientY - y0; y0 = null; if (Math.abs(d) > 30 && !$("stAll").hidden) openStops(d < 0); });
+  head.addEventListener("pointercancel", () => { y0 = null; });
+}
+setInterval(() => { if (guiding) paintStops(); }, 5000);   // 위치가 안 와도 '확인 중'·짐작이 바뀌게
 /* ===== 5. 도착 · 종료 ===== */
 function arrive(asked) {   // asked: '도착하셨나요?'에 '네'라고 하신 때
   if (guiding) { track("arrive", { mode: cur.mode, minutes: Math.round((Date.now() - guideAt) / 60000) }); guiding = false; }
-  tripId = null;
+  tripId = null; paintStops();
   stopVoice(); stopTracking(); clearTrip(); hideNotice(); modalOpen = false; $("startModal").hidden = true; $("askModal").hidden = true; clearAway();
   $("arriveName").textContent = cur.to ? cur.to.name : "";
   // 길 끝에서 도착했는데 장소 점이 40m 넘게 떨어져 있으면(큰 건물) 입구 안내를 덧붙여요
@@ -2602,7 +2765,7 @@ function arrive(asked) {   // asked: '도착하셨나요?'에 '네'라고 하신
 }
 function endTrip() {
   if (guiding) { track("guide_end", { mode: cur.mode, result: "stopped", minutes: Math.round((Date.now() - guideAt) / 60000), extra: { step: cur.i, steps: cur.steps.length } }); guiding = false; }
-  tripId = null;
+  tripId = null; paintStops();
   stopVoice(); stopTracking(); clearTrip(); hideNotice(); modalOpen = false; $("startModal").hidden = true; $("askModal").hidden = true; clearAway();
   dest = null; origin = HERE;
   show("home"); renderHome(); locateHere();
@@ -2815,7 +2978,7 @@ restoreTrip();
 if (SIM) window.__sim = {
   api: API_BASE, cur: () => cur, here: () => hereText, mode: () => planMode,
   go: d => { dest = { ...d, src: "search" }; renderHome(); return goPreview(); },
-  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime,
+  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime, paintStops,
 };
 }
 </script>
