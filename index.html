@@ -178,11 +178,13 @@
   .tabs { display: flex; gap: 6px; background: var(--bg); border-radius: 14px; padding: 4px; margin-bottom: 12px; }
   .tab { flex: 1; min-height: 48px; border-radius: 11px; font-size: 19px; font-weight: 800; color: var(--sub); }
   .tab.on { background: var(--surface); color: var(--primary-strong); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-  .ln { font-size: 16px; font-weight: 800; color: var(--on-color); border-radius: 6px; padding: 2px 7px; }
-  .ln.bus { background: var(--bus); } .ln.subway { background: var(--subway); } .ln.town { background: var(--town); }
   .steps li i.walk { background: var(--primary-soft); color: var(--primary-strong); }
-  .steps li i.bus { background: var(--bus); color: var(--on-color); }
-  .steps li i.subway { background: var(--subway); color: var(--on-color); }
+  .steps li i.lc { width: auto; min-width: 28px; height: auto; border-radius: 0; background: none; }
+  /* 노선 표(29-lines.js): 숫자 호선 = 동그라미, 이름 호선·버스 = 네모. 색은 js에서 */
+  .lchip { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 7px; border-radius: 7px; font-size: 16px; font-weight: 900; line-height: 1; letter-spacing: -0.4px; white-space: nowrap; }
+  .lchip.num { width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 18px; letter-spacing: 0; }
+  .swapb { display: flex; align-items: center; gap: 5px; margin-top: 9px; padding: 4px 6px; background: var(--surface); border-radius: 20px; box-shadow: 0 3px 10px rgba(0,0,0,.28); pointer-events: none; }
+  .swapb i { font-style: normal; font-size: 11px; color: var(--ink); }
   /* 출발 방향 모달 */
   .modal { position: absolute; inset: 0; z-index: 20; background: var(--overlay); display: flex; align-items: flex-end; }
   .modal .sheet { width: 100%; text-align: center; padding-top: 22px; }
@@ -275,6 +277,7 @@
   .near-btn:active { background: var(--press); }
   .near-btn[hidden] { display: none; }
   .near-ic { font-size: 32px; line-height: 1.2; }
+  .near-btn .e3d { width: 1.45em; height: 1.45em; }
   .near-bar { display: flex; align-items: center; gap: 4px; padding: 8px 10px 8px 4px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .near-bar h1 { font-size: 24px; margin: 0; }
   .near-bar .iconbtn { box-shadow: none; background: none; }
@@ -349,7 +352,10 @@
   .strip { display: flex; align-items: center; gap: 3px; margin-top: 10px; }
   .strip > span { flex: 0 0 44px; min-width: 0; padding: 7px 0 6px; border-radius: 12px; background: var(--bg); text-align: center; font-size: 24px; line-height: 1.2; }
   .strip > span b { display: block; font-size: 17px; font-weight: 800; white-space: nowrap; letter-spacing: -0.5px; }
-  .strip > span.ride { flex: 1 1 auto; background: var(--info-soft); }
+  .strip > span.ride { flex: 1 1 auto; }
+  .strip .lchip { margin: 2px 0 3px; }
+  .strip.many .lchip { height: 24px; padding: 0 4px; font-size: 14px; }
+  .strip.many .lchip.num { width: 24px; padding: 0; font-size: 16px; }
   .strip > span small { display: block; padding: 0 2px; font-size: 16px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.5px; }
   .strip.many > span small { font-size: 14px; padding: 0; letter-spacing: -0.8px; }
   .strip { align-items: stretch; }
@@ -359,7 +365,6 @@
   .strip > span { display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .strip > span small { max-width: 100%; }
   .strip > em { align-self: center; }
-  .strip > span.ride b { color: var(--info); }
   .strip > em { flex: none; font-style: normal; color: var(--sub); font-size: 17px; }
   .strip.many > span b { font-size: 15px; }
   .strip.many > em { font-size: 12px; margin: 0 -0.5px; }
@@ -370,7 +375,7 @@
     .strip > span small { padding: 0; letter-spacing: -0.8px; } .strip > span b { font-size: 16px; } .strip.many > span b { font-size: 14px; }
   }
   .detail { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  .prev-map { position: relative; height: 21vh; min-height: 140px; flex: none; }
+  .prev-map { position: relative; height: 26vh; min-height: 140px; flex: none; }
   #preview .tab { min-height: 44px; }
   /* 걷기: 단계를 접어 두면 지도가 남는 자리를 모두 써요 */
   .detail.fold .prev-map { flex: 1; height: auto; }
@@ -390,8 +395,7 @@
   #preview .legs .steps li > div { flex: 1; min-width: 0; }
   #preview .legs .steps li small { font-size: 16px; font-weight: 600; }
   #preview .legs .steps li > u { flex: none; text-decoration: none; font-size: 20px; }
-  #preview .legs .steps li.ride { background: var(--info-soft); border-radius: 14px; }
-  #preview .legs .steps li.ride > u { color: var(--info); }
+  #preview .legs .steps li.ride { background: var(--bg); border-radius: 14px; }
   /* 길 필터 창 */
   .modal .pref-sheet { text-align: left; background: var(--surface); }
   .pref-sheet h2 { font-size: 24px; margin-bottom: 4px; }
@@ -515,16 +519,15 @@
   .btn-ask.small { min-height: 50px; font-size: 18px; }
 
   /* 정류장 패널: 버스·지하철 단계에서만 지도 아래 */
-  .stops { --line-c: var(--bus); flex: none; background: var(--surface); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 14px rgba(0,0,0,.12); padding: 0 16px 10px; position: relative; z-index: 4; display: flex; flex-direction: column; min-height: 0; }
+  .stops { --line-c: var(--bus); --line-on: var(--on-color); --line-t: var(--bus); flex: none; background: var(--surface); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 14px rgba(0,0,0,.12); padding: 0 16px 10px; position: relative; z-index: 4; display: flex; flex-direction: column; min-height: 0; }
   .stops[hidden] { display: none; }
-  .stops.subway { --line-c: var(--subway); } .stops.town { --line-c: var(--town); }
   .st-head { touch-action: none; padding-top: 8px; }
   .st-head::before { content: ""; display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 8px; }
   .st-route { font-size: 17px; font-weight: 700; color: var(--sub); line-height: 1.3; word-break: keep-all; }
   .st-row { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
   .st-now { flex: 1; min-width: 0; font-size: 22px; font-weight: 800; line-height: 1.25; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
-  .st-now.last { color: var(--line-c); }
-  .st-all { flex: none; min-height: 48px; padding: 0 14px; border-radius: 24px; background: var(--line-c); color: var(--on-color); font-size: 17px; font-weight: 800; white-space: nowrap; }
+  .st-now.last { color: var(--line-t); }
+  .st-all { flex: none; min-height: 48px; padding: 0 14px; border-radius: 24px; background: var(--line-c); color: var(--line-on); font-size: 17px; font-weight: 800; white-space: nowrap; }
   .st-all[hidden] { display: none; }
   .st-all.bounce { animation: stBounce 1.4s ease-in-out 3; }
   @keyframes stBounce { 0%, 60%, 100% { transform: none; } 20% { transform: translateY(-9px); } 40% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
@@ -550,13 +553,13 @@
   .st-list li.past i { border-color: #A9ACBC; }
   .st-list li b { font-size: 21px; font-weight: 700; color: var(--ink); line-height: 1.3; word-break: keep-all; }
   .st-list li.past b { color: #6B6E80; font-weight: 500; }
-  .st-list li.end b { font-weight: 900; color: var(--line-c); }
-  .st-list li em { font-style: normal; font-size: 16px; font-weight: 800; color: var(--on-color); background: var(--line-c); border-radius: 8px; padding: 2px 8px; }
+  .st-list li.end b { font-weight: 900; color: var(--line-t); }
+  .st-list li em { font-style: normal; font-size: 16px; font-weight: 800; color: var(--line-on); background: var(--line-c); border-radius: 8px; padding: 2px 8px; }
   .st-list li.past em { background: #6B6E80; }
   .st-list li small { flex-basis: 100%; font-size: 17px; color: var(--sub); }
   .st-list li.here { background: linear-gradient(90deg, transparent 8px, var(--bg) 8px); border-radius: 12px; }
   .st-list li.here i { left: 3px; top: 8px; width: 34px; height: 34px; border: 0; background: var(--surface); box-shadow: 0 2px 6px rgba(0,0,0,.25); font-style: normal; font-size: 24px; line-height: 34px; text-align: center; }
-  .st-list li.here b { font-size: 18px; font-weight: 800; color: var(--line-c); }
+  .st-list li.here b { font-size: 18px; font-weight: 800; color: var(--line-t); }
   .st-list li.here.dim i { opacity: .55; }
   .st-list .fold button { min-height: 44px; font-size: 18px; font-weight: 700; color: var(--sub); }
   @media (prefers-reduced-motion: reduce) { .st-all.bounce { animation: none; } }
@@ -759,8 +762,8 @@
     <div class="sec-title">가까운 갈 만한 곳</div>
     <div class="near-btns">
       <button class="near-btn" id="nearPark" type="button"><span class="near-ic">🌳</span>공원</button>
-      <button class="near-btn" id="nearShelter" type="button"><span class="near-ic">🏠</span><span id="nearShelterT">쉼터</span></button>
-      <button class="near-btn" id="nearCenter" type="button"><span class="near-ic">🎉</span>경로당<br>복지관</button>
+      <button class="near-btn" id="nearShelter" type="button"><span class="near-ic" id="nearShelterI">❄</span><span id="nearShelterT">쉼터</span></button>
+      <button class="near-btn" id="nearCenter" type="button"><span class="near-ic">👵</span>경로당<br>복지관</button>
     </div>
   </div>
   <div class="sec-title" id="recentTitle">최근 간 곳</div>
@@ -1110,7 +1113,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-16.26";
+const APP_VER = "2026-12-16.27";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1286,7 +1289,7 @@ async function ensureMap(id, noteId, center) {
    읽어 주기·글자 비교·검사는 예전과 똑같이 동작해요.
    🏁(도착)은 길벗이 직접 만든 '길+핀' 그림(icons/arrive.webp, 만드는 파일 tools/icon-arrive.html)이에요.
    그림: icons/*.webp (Microsoft Fluent Emoji 3D, MIT) — 목록을 바꾸면 tools/icons.js 도 같이 바꿔요. */
-const ICON3D = {"🧭":"compass","📍":"pin","📌":"pushpin","🚌":"bus","🚶":"walk","🔍":"search","🎤":"mic","🔇":"mute","🔊":"sound","🎉":"party","👆":"point","🕘":"clock9","🕒":"clock3","🚇":"metro","🚄":"ktx","🚆":"train","🎫":"ticket","⚠":"warn","📶":"signal","⭐":"star","📱":"phone","⏳":"wait","🏠":"home","🌐":"globe","🔔":"bell","✅":"check","🐢":"turtle","🏁":"arrive","🥣":"bowl","🌳":"tree","🏆":"trophy"};
+const ICON3D = {"🧭":"compass","📍":"pin","📌":"pushpin","🚌":"bus","🚶":"walk","🔍":"search","🎤":"mic","🔇":"mute","🔊":"sound","🎉":"party","👆":"point","🕘":"clock9","🕒":"clock3","🚇":"metro","🚄":"ktx","🚆":"train","🎫":"ticket","⚠":"warn","📶":"signal","⭐":"star","📱":"phone","⏳":"wait","🏠":"home","🌐":"globe","🔔":"bell","✅":"check","🐢":"turtle","🏁":"arrive","🥣":"bowl","🌳":"tree","🏆":"trophy","❄":"cold","☀":"hot","👵":"elders"};
 const ICON_RE = new RegExp("(" + Object.keys(ICON3D).join("|") + ")\\uFE0F?", "g");
 function paint3d(root) {
   if (!root || (root.nodeType !== 1 && root.nodeType !== 11)) return;
@@ -1741,14 +1744,15 @@ function shelterSeason() { const m = new Date(Date.now()).getMonth() + 1; return
 function renderNearBtns() {
   $("nearBox").hidden = !API_BASE;   // 연습 모드에는 없어요
   const s = shelterSeason();
+  $("nearShelterI").textContent = s === "hot" ? "☀" : "❄";   // 집+해 / 집+눈송이 그림
   $("nearShelter").hidden = !s; $("nearShelterT").innerHTML = s === "hot" ? "무더위<br>쉼터" : "한파<br>쉼터";
 }
 const NEAR_VIEW = {
   park: { title: "가까운 공원", icon: "🌳", empty: "걸어갈 만한 거리(2km)에는 공원이 없어요." },
-  center: { title: "경로당·복지관", icon: "🏠", empty: "걸어갈 만한 거리(2km)에는 경로당이나 복지관이 없어요." },
+  center: { title: "경로당·복지관", icon: "👵", empty: "걸어갈 만한 거리(2km)에는 경로당이나 복지관이 없어요." },
   office: { title: "가까운 주민센터", icon: "🏠", empty: "걸어갈 만한 거리(2km)에는 주민센터가 없어요." },
-  cold: { title: "가까운 한파쉼터", icon: "🏠", lead: "추울 때 들어가 쉴 수 있는 곳이에요" },
-  hot: { title: "가까운 무더위쉼터", icon: "🏠", lead: "더울 때 들어가 쉴 수 있는 곳이에요" },
+  cold: { title: "가까운 한파쉼터", icon: "❄", lead: "추울 때 들어가 쉴 수 있는 곳이에요" },
+  hot: { title: "가까운 무더위쉼터", icon: "☀", lead: "더울 때 들어가 쉴 수 있는 곳이에요" },
 };
 let nearKind = "", nearPrev = "", nearSeq = 0;
 function nearEl(cls, text, tag) { const e = document.createElement(tag || "div"); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -1868,6 +1872,42 @@ $("nearBack").onclick = () => { const p = nearPrev; if (p) openNearby(p); else {
 $("nearPark").onclick = () => openNearby("park");
 $("nearCenter").onclick = () => openNearby("center");
 $("nearShelter").onclick = () => { const s = shelterSeason(); if (s) openNearby(s); else renderNearBtns(); };
+/* ===== 교통 색 (정책서 00 '교통 색', 12-16) =====
+   지하철 = 호선 색, 버스 = 실제 버스처럼 종류별 색. 지도 선·노선 표·갈아타기 표시·정류장 패널이 모두 여기 색을 써요. */
+const SUB_C = { "1호선": "#0052A4", "2호선": "#00A84D", "3호선": "#EF7C1C", "4호선": "#0095CC", "5호선": "#996CAC", "6호선": "#B5651D", "7호선": "#6B7A00", "8호선": "#E6186C", "9호선": "#A89663",
+  "신분당선": "#D4003B", "수인분당선": "#E5A000", "경의중앙선": "#5DB596", "공항철도": "#0078BE", "경춘선": "#0C8E72" };
+const inDaejeon = s => s.x > 127.2 && s.x < 127.6 && s.y > 36.15 && s.y < 36.55;
+const inCapital = s => s.y > 36.7 && s.x < 127.9;   // 수도권 전철이 다니는 곳(천안·춘천까지). 다른 도시의 '1호선'과 구별해요
+const firstLine = s => String(s.line || "").split("·")[0].replace(/\(.*?\)/g, "").trim();   // '602-1B(평일)' → '602-1B'
+function lineColor(s) {
+  const n = firstLine(s), t = s.lineType || "";
+  if (s.mode === "subway") return inDaejeon(s) ? "#007448" : (inCapital(s) && SUB_C[n]) || token("--subway", "#0F8C7E");
+  if (s.mode !== "bus") return token("--walk", "#7C3AED");
+  if (/마을/.test(t)) return "#5B8C00";
+  if (/광역|직행|급행/.test(t)) return "#D92D20";
+  if (/지선/.test(t)) return "#2E8B2E";
+  if (/간선|좌석/.test(t)) return "#0068B7";
+  if (/순환/.test(t)) return "#F2B600";
+  return inDaejeon(s) && !/^\d\d$/.test(n) ? "#0068B7" : "#2E8B2E";
+}
+// 흰 글자가 잘 안 보이는 밝은 색(또렷함 3 미만)에는 검정 글자를 써요.
+function whiteRatio(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+const inkOn = hex => whiteRatio(hex) >= 3 ? "#FFFFFF" : "#1B1D2E";
+// 노선 표: 숫자 호선은 동그라미, 이름 호선과 버스는 네모
+function lineChip(s) {
+  const e = document.createElement("span"), n = firstLine(s), num = s.mode === "subway" && /^(\d)호선$/.exec(n), c = lineColor(s);
+  e.className = "lchip" + (num ? " num" : ""); e.style.background = c; e.style.color = inkOn(c);
+  e.textContent = num ? num[1] : s.mode === "subway" ? (n.replace(/선$/, "") || "지하철") : n || "버스";
+  return e;
+}
+// 지도 갈아타기 표시: 5 ▶ 4
+function swapEl(a, b) {
+  const d = document.createElement("div"), t = document.createElement("i");
+  d.className = "swapb"; t.textContent = "▶"; d.append(lineChip(a), t, lineChip(b)); return d;
+}
 /* ===== 3. 경로 미리보기 ===== */
 async function resolvePlace(p) {
   if (!p.here) return p;
@@ -1919,8 +1959,7 @@ async function goPreview(fixed, ri) {
     if (!ok && seq === routeSeq) { planMode = "walk"; return loadRoute(0); }
     if (ok && seq === routeSeq) {
       const why = `걸어가기엔 멀어서(약 ${km.toFixed(1)}km) 대중교통으로 보여 드려요. 🚶 도보도 눌러 볼 수 있어요.`;
-      $("pvHint").textContent = why; $("pvHint").hidden = false;   // 길 한 개를 본 화면
-      if (!$("pvChoose").hidden) { $("pvMsg").textContent = why; $("pvMsg").classList.remove("busy"); $("pvMsg").classList.add("note"); }      // 여러 길 고르는 화면
+      if (!$("pvChoose").hidden) { $("pvMsg").textContent = why; $("pvMsg").classList.remove("busy"); $("pvMsg").classList.add("note"); }      // 길 고르는 화면에만(사용자 결정 12-16)
     }
   }
   return ok;
@@ -2025,15 +2064,15 @@ function legsOf(r) {
   return legs;
 }
 const rideName = s => s.mode === "subway" ? s.line : `${s.lineType === "마을" ? "마을버스" : "버스"} ${s.line}번`;
-// 카드 아이콘 아래 짧은 노선 이름: 5호선 / 320번 / 여러 대면 320번 외
-const shortLine = s => { const [a, ...more] = String(s.line || "").split("·"); return !a ? "" : (s.mode === "subway" ? a : a + "번") + (more.length ? " 외" : ""); };
+// 노선 표 아래 작은 글: 지하철 / 버스 / 마을버스 / 탈 수 있는 버스가 여러 대면 외 2대
+const kindText = s => { const more = String(s.line || "").split("·").length - 1; return s.mode === "subway" ? "지하철" : more ? `외 ${more}대` : s.lineType === "마을" ? "마을버스" : "버스"; };
 const stairText = v => v === "maybe" ? "계단이 있을 수 있어요" : "계단이 있어요";
 function renderLegs(r) {
   const legs = legsOf(r), first = legs.findIndex(l => l.ride), last = legs.map(l => l.ride).lastIndexOf(true);
   legs.forEach((l, k) => {
     const li = document.createElement("li"); if (l.ride) li.className = "ride";
     li.innerHTML = "<i></i><div><div></div><small></small></div><u></u>";
-    const ic = li.querySelector("i"); ic.textContent = l.ride ? ARROWS[l.s.turn] : "🚶"; ic.className = l.s.mode;
+    const ic = li.querySelector("i"); if (l.ride) { ic.className = "lc"; ic.append(lineChip(l.s)); } else { ic.className = "walk"; ic.textContent = "🚶"; }
     li.querySelector("div div").textContent = l.ride ? rideName(l.s) : k > first && k < last ? "갈아타러 걷기" : "걷기";
     const sm = li.querySelector("small");
     sm.textContent = l.ride ? [l.s.board, l.s.alight].map(n => stName(l.s, l.s.mode === "subway" ? String(n || "").replace(/\(.*\)$/, "") : n)).join(" → ")
@@ -2068,8 +2107,8 @@ function renderChoose() {
       if (l.ride) c.className = "ride";
       c.setAttribute("aria-label", `${l.ride ? rideName(l.s) : "걷기"} ${l.min}분`);
       m.textContent = l.min ? `${l.min}분` : "-";
-      c.append(l.ride ? ARROWS[l.s.turn] : "🚶");
-      if (l.ride) { const nm = document.createElement("small"); nm.textContent = shortLine(l.s); c.append(nm); }
+      c.append(l.ride ? lineChip(l.s) : "🚶");
+      if (l.ride) { const nm = document.createElement("small"); nm.textContent = kindText(l.s); c.append(nm); }
       c.append(m); strip.append(c);
     });
     b.querySelector(".info").textContent = [r.transfers ? `갈아타기 ${r.transfers}번` : "갈아타기 없음", r.fare ? `${r.fare.toLocaleString()}원` : ""].filter(Boolean).join(" · ");
@@ -2242,7 +2281,7 @@ async function drawPreviewMap() {
   prevObjs = drawRoute(m);
   const b = new kakao.maps.LatLngBounds();
   cur.path.forEach(p => b.extend(LL(p[0], p[1])));
-  m.setBounds(b, 90, 70, 30, 50);   // 위쪽 여유를 크게 (이름표가 점 위에 붙어서 잘리지 않게)
+  m.setBounds(b, 84, 40, 36, 40);   // 위쪽은 이름표, 아래쪽은 갈아타기 표시 자리
   updRide(m);
   $("zoomBox").hidden = false;
   if (!hintDone) { $("mapHint").hidden = false; $("mapHint").classList.remove("gone"); }
@@ -2261,13 +2300,14 @@ $("zoomOut").onclick = () => { const m = maps.prevMap; if (m) m.setLevel(Math.mi
 function updRide(m) { const show = m.getLevel() <= 5; (m._ride || []).forEach(o => o.setMap(show ? m : null)); }
 function drawRoute(m) {
   const objs = [];
-  const COLOR = { walk: token("--walk", "#7C3AED"), bus: token("--bus", "#14934A"), subway: token("--subway", "#0F8C7E") };   // 색은 tokens.css에서
-  const parts = cur.mode === "transit" ? cur.steps.filter(s => s.path && s.path.length > 1).map(s => [s.path, COLOR[s.mode] || COLOR.walk, s.mode === "walk", s.rough]) : [[cur.path, COLOR.walk, false]];
+  const WALK = token("--walk", "#7C3AED");   // 걷는 길은 늘 보라 점선, 탈 것은 29-lines.js 색
+  const parts = cur.mode === "transit" ? cur.steps.filter(s => s.path && s.path.length > 1).map(s => [s.path, lineColor(s), s.mode === "walk", s.rough]) : [[cur.path, WALK, true]];
   parts.forEach(([pts, color, dashed, rough]) => {   // rough: 실제 길을 못 받아 직선으로 둔 걷기(흐리게)
     const line = pts.map(p => LL(p[0], p[1]));
     objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: 12, strokeColor: "#ffffff", strokeOpacity: 1 }));
     objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: 8, strokeColor: color, strokeOpacity: rough ? 0.45 : 1, strokeStyle: dashed ? "shortdash" : "solid" }));
   });
+  if (cur.mode === "transit") cur.steps.filter(isRide).forEach((s, k, rs) => { if (k) objs.push(new kakao.maps.CustomOverlay({ map: m, position: LL(s.x, s.y), content: swapEl(rs[k - 1], s), yAnchor: 0, zIndex: 3 })); });
   m._ride = [];
   if (cur.mode === "transit") cur.steps.filter(isRide).forEach(s => {
     const o = new kakao.maps.CustomOverlay({ map: m, position: LL(s.x, s.y), content: tagEl(`${ARROWS[s.turn]} ${stName(s, s.board)} 승차`, "step"), yAnchor: 1, zIndex: 1 });
@@ -2431,7 +2471,7 @@ function speak() {
 }
 /* 실시간 도착 정보 (서울 버스·지하철). 서버에 키가 없으면 빈 글자 → 화면에서 숨겨요. */
 async function getArrival(s) {
-  if (!API_BASE || !isRide(s)) return "";
+  if (!API_BASE || !isRide(s) || (s.mode === "subway" && !inCapital(s))) return "";   // 수도권 밖 지하철은 공개 정보가 없어요
   try {
     const d = s.mode === "bus"
       ? await api("/arrival", { mode: "bus", x: s.x, y: s.y, lines: (s.line || "").split("·").join(",") })
@@ -2449,41 +2489,55 @@ function ringLoad(r) { r.classList.remove("run"); r.classList.add("loading"); }
 function ringRun(r) { r.classList.remove("loading", "run"); void r.offsetWidth; r.classList.add("run"); }  // 다시 0부터 차오르게
 
 // 미리보기: 첫 번째 탈 차량의 도착 정보를 30초마다 (자세히 화면이 보이는 동안만)
-let pvArrTimer = null;
-function stopPvArr() { clearInterval(pvArrTimer); pvArrTimer = null; }
+// 못 받으면 5초 뒤 한 번 더, 그 뒤는 30초마다 계속. 바로 전 정보는 1분까지만 두고 숨겨요(오래된 "3분 후"를 믿지 않게).
+const ARR_RETRY = 5000, ARR_KEEP = 60000;
+let pvArrTimer = null, pvArrAgain = null, pvArrSeq = 0;
+function stopPvArr() { clearInterval(pvArrTimer); clearTimeout(pvArrAgain); pvArrTimer = null; pvArrSeq++; }
 function startPvArr(s, box) {
   stopPvArr();
-  const ui = arrUI(box, false), seq = routeSeq;
-  const run = async () => {
+  const ui = arrUI(box, false), seq = routeSeq, mine = pvArrSeq; let gotAt = 0;
+  const run = async again => {
+    if (mine !== pvArrSeq) return;
     if (seq !== routeSeq || $("pvDetail").hidden || !$("preview").classList.contains("on")) { stopPvArr(); return; }
     ringLoad(ui.r);
     const t = await getArrival(s);
-    if (seq !== routeSeq) return;
-    if (!t) { box.hidden = true; stopPvArr(); return; }
+    if (seq !== routeSeq || mine !== pvArrSeq) return;
+    if (!t) {
+      if (Date.now() - gotAt > ARR_KEEP) box.hidden = true; else ringRun(ui.r);
+      if (again !== true) { clearTimeout(pvArrAgain); pvArrAgain = setTimeout(run, ARR_RETRY, true); }
+      return;
+    }
+    gotAt = Date.now();
     ui.t.textContent = "🕒 " + t; box.hidden = false; ringRun(ui.r);
   };
-  ui.r.onclick = () => { clearInterval(pvArrTimer); run(); pvArrTimer = setInterval(run, 30000); };
+  ui.r.onclick = () => { clearInterval(pvArrTimer); clearTimeout(pvArrAgain); run(); pvArrTimer = setInterval(run, 30000); };
   run(); pvArrTimer = setInterval(run, 30000);
 }
 
 // 안내 중: 지금 타는 중이거나 다음에 탈 버스·지하철이 있으면 30초마다 새로 받아요. (타고 가는 중에는 숨겨요)
-let arrTimer = null, gArr = null;
-async function refreshArrival() {
+let arrTimer = null, arrAgain = null, gArr = null, gArrAt = 0, gArrFor = null;
+async function refreshArrival(again) {
   const el = $("bnArr");
   if (!gArr) { gArr = arrUI(el, true); gArr.r.onclick = () => startArrival(); }
   const s = cur.steps[cur.i], n = cur.steps[cur.i + 1];
   const t = isRide(s) ? s : isRide(n) ? n : null;
   const riding = t === s && lastPos && geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) > 150;
   if (!t || riding || !$("guide").classList.contains("on")) { el.hidden = true; return; }
+  if (gArrFor !== t) { gArrFor = t; gArrAt = 0; el.hidden = true; }
   ringLoad(gArr.r);
   const k = cur.i, txt = await getArrival(t);
-  if (k !== cur.i) return;
-  gArr.t.textContent = txt ? `🕒 ${t.mode === "bus" ? "" : t.line + " "}${txt}` : "";
-  el.hidden = !txt;
-  if (txt) ringRun(gArr.r);
+  if (k !== cur.i || !arrTimer) return;
+  if (!txt) {
+    if (Date.now() - gArrAt > ARR_KEEP) el.hidden = true; else ringRun(gArr.r);
+    if (again !== true) { clearTimeout(arrAgain); arrAgain = setTimeout(refreshArrival, ARR_RETRY, true); }
+    return;
+  }
+  gArrAt = Date.now();
+  gArr.t.textContent = `🕒 ${t.mode === "bus" ? "" : t.line + " "}${txt}`;
+  el.hidden = false; ringRun(gArr.r);
 }
-function startArrival() { clearInterval(arrTimer); refreshArrival(); arrTimer = setInterval(refreshArrival, 30000); }
-function stopArrival() { clearInterval(arrTimer); arrTimer = null; $("bnArr").hidden = true; }
+function startArrival() { clearInterval(arrTimer); clearTimeout(arrAgain); arrTimer = setInterval(refreshArrival, 30000); refreshArrival(); }
+function stopArrival() { clearInterval(arrTimer); clearTimeout(arrAgain); arrTimer = null; gArrFor = null; $("bnArr").hidden = true; }
 function goStep(n) {
   if (n < 0) return;
   if (n >= cur.steps.length) { arrive(); return; }
@@ -3161,6 +3215,7 @@ function paintStops() {
   if (stopsFor !== s) {
     stopsFor = s; stopsPast = false; stopsSig = ""; openStops(false);
     box.className = "stops " + (s.mode === "subway" ? "subway" : s.lineType === "마을" ? "town" : "bus");
+    const c = lineColor(s); box.style.setProperty("--line-c", c); box.style.setProperty("--line-on", inkOn(c)); box.style.setProperty("--line-t", whiteRatio(c) >= 4 ? c : "var(--ink)");   // 밝은 호선 색은 글자로 쓰면 안 보여서 검정
     box.hidden = false; $("guide").classList.add("riding");
     $("stRoute").textContent = `${stName(s, s.board)} → ${alightName(s)}`;
     $("stAll").hidden = !names;
