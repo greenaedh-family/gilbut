@@ -38,8 +38,8 @@
   /* 안내 중 위 칸(배너) 색 = 상태 색 */
   --banner: #4B5066;     /* 기본(애매할 때) */
   --ok: #5B5BF0; --ok-light: #6366F1;   /* 방향 맞음 = 주 색(보라) */
-  --danger: #FF3B30; --danger-soft: #FFECEB; --danger-glow: rgba(255,59,48,.55); --danger-glow0: rgba(255,59,48,0);   /* 틀림·벗어남·종료 (빨강 = 잘못됨에만) */
-  --ride: #129A4F;      /* 버스·지하철 타는 단계 */
+  --danger: #C81E1E; --danger-soft: #FFECEB; --danger-glow: rgba(200,30,30,.55); --danger-glow0: rgba(200,30,30,0);   /* 틀림·벗어남·종료 (빨강 = 잘못됨에만) */
+  --ride: #0E7F40;      /* 버스·지하철 타는 단계 */
   --banner-chip: rgba(255,255,255,.16);
 
   /* 교통수단 색 (노선 칩·경로선) */
@@ -93,6 +93,7 @@
   .iconbtn { width: 48px; height: 48px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; }
   .sheet { background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.08); padding: 18px 18px 0; }
   .msg { color: var(--danger); font-size: 18px; min-height: 1.2em; }
+  .msg.note { color: var(--primary-strong); }   /* 오류가 아닌 알려 드리는 글 */
   .msg.busy { color: var(--sub); display: flex; align-items: center; gap: 10px; }
   .msg.busy::before { content: ""; width: 22px; height: 22px; flex: none; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--primary); animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -109,10 +110,12 @@
   .wake-note { margin: 10px 0; background: var(--note-bg); color: var(--note-ink); border-radius: 10px; padding: 10px 12px; font-size: 16px; line-height: 1.45; word-break: keep-all; }
   .wake-note[hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) { .netbar::after, .msg.busy::before { animation-duration: 3s; } }
-  .demo { margin: 0 16px; background: var(--demo-bg); color: var(--demo-ink); border-radius: 10px; padding: 8px 12px; font-size: 15px; }
+  .demo { margin: 0 16px; background: var(--demo-bg); color: var(--demo-ink); border-radius: 10px; padding: 8px 12px; font-size: 16px; }
   .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 92%;
     background: var(--toast-bg); color: var(--on-color); padding: 13px 18px; border-radius: 14px; font-size: 18px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 50; }
   .toast.on { opacity: 1; }
+  /* 안내 중: 지도 왼쪽 위(위 안내 칸·아래 줄·지도 단추를 가리지 않게). --toast-top은 01-common.js가 넣어요 */
+  .toast.on-map { left: max(10px, calc(50% - 270px)); right: 148px; bottom: auto; top: var(--toast-top); transform: none; width: fit-content; max-width: 300px; padding: 11px 13px; font-size: 17px; line-height: 1.4; word-break: keep-all; }
   /* 따라 하기: 하얀 상자 없이 어두운 화면 위에 흰 글씨. 누를 곳은 노란 테두리 + 손가락, 설명만이면 아래 [다음 ›] */
   .coach { position: fixed; inset: 0; z-index: 70; color: var(--on-color); }
   .coach-hole { position: fixed; border-radius: 16px; box-shadow: 0 0 0 9999px var(--coach-shade), 0 0 0 3px #fff, 0 0 22px 6px rgba(255,255,255,.35); pointer-events: none; transition: left .25s, top .25s, width .25s, height .25s, border-radius .25s; }
@@ -151,7 +154,7 @@
   .item + .item { border-top: 1px solid var(--line); }
   .item .ic { width: 40px; height: 40px; border-radius: 50%; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 20px; flex: none; }
   .item b { display: block; font-size: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .item small { display: block; font-size: 15px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item small { display: block; font-size: 16px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .empty-note { margin: 0 18px; color: var(--hint); font-size: 17px; }
   .pick-map, .map-box { position: absolute; inset: 0; background: var(--map-empty); }
   /* 도착 정보 새로고침 링: 30초 동안 차오르면 자동 새로고침, 누르면 바로 */
@@ -170,12 +173,12 @@
   @keyframes ringSpin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
   .steps { list-style: none; margin: 12px 0; padding: 0; overflow-y: auto; flex: 1; }
   .steps li { display: flex; gap: 12px; padding: 9px 0; font-size: 18px; border-top: 1px solid var(--line); }
-  .steps li i { font-style: normal; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); color: var(--sub); font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
-  .steps li small { display: block; color: var(--sub); font-size: 15px; }
+  .steps li i { font-style: normal; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); color: var(--sub); font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+  .steps li small { display: block; color: var(--sub); font-size: 16px; }
   .tabs { display: flex; gap: 6px; background: var(--bg); border-radius: 14px; padding: 4px; margin-bottom: 12px; }
   .tab { flex: 1; min-height: 48px; border-radius: 11px; font-size: 19px; font-weight: 800; color: var(--sub); }
   .tab.on { background: var(--surface); color: var(--primary-strong); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-  .ln { font-size: 15px; font-weight: 800; color: var(--on-color); border-radius: 6px; padding: 2px 7px; }
+  .ln { font-size: 16px; font-weight: 800; color: var(--on-color); border-radius: 6px; padding: 2px 7px; }
   .ln.bus { background: var(--bus); } .ln.subway { background: var(--subway); } .ln.town { background: var(--town); }
   .steps li i.walk { background: var(--primary-soft); color: var(--primary-strong); }
   .steps li i.bus { background: var(--bus); color: var(--on-color); }
@@ -186,10 +189,10 @@
   .modal h2 { font-size: 26px; margin: 0 0 4px; }
   .linkbtn { color: var(--sub); font-size: 18px; text-decoration: underline; min-height: 48px; padding: 8px; }
 /* 출발/도착 표(첫 화면·미리보기): 연한 바탕 + 같은 계열 진한 글자 */
-  .tag { flex: none; font-size: 14px; font-weight: 800; border-radius: 8px; padding: 3px 8px; line-height: 1.3; }
+  .tag { flex: none; font-size: 16px; font-weight: 800; border-radius: 8px; padding: 3px 8px; line-height: 1.3; }
   .tag.from { background: var(--from-tag); color: var(--from-tag-ink); }
   .tag.to { background: var(--to-tag); color: var(--to-tag-ink); }
-  .pvline .tag { font-size: 14px; padding: 2px 7px; border-radius: 7px; }
+  .pvline .tag { font-size: 16px; padding: 2px 7px; border-radius: 7px; }
 
 /* 지도 위 말풍선 핀(출발·도착·지금 단계): 둥근 칸 + 아래 꼬리 + 바닥 그림자.
    꼬리 끝이 그 자리를 가리켜요(지도 yAnchor 1). */
@@ -208,7 +211,7 @@
   .mk.mkpin .ppin { width: 54px; height: 54px; margin-bottom: 11px; }
   .mk.mkpin .ppin > span { font-size: 16px; }
   .mk.mkpin::after { display: none; }
-  .mk.mkpin b { background: rgba(255,255,255,.94); color: var(--ink); text-shadow: none; font-size: 15px; max-width: 170px; padding: 3px 9px; border-radius: 9px; margin-bottom: 3px; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+  .mk.mkpin b { background: rgba(255,255,255,.94); color: var(--ink); text-shadow: none; font-size: 16px; max-width: 170px; padding: 3px 9px; border-radius: 9px; margin-bottom: 3px; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
 
 /* 장소 핀: 속이 찬 물방울 + 안 글자(목록 번호, 지도 가운데 '출발'/'도착').
    출발지를 찾을 땐 보라, 도착지를 찾을 땐 노랑. 테두리 없는 한 가지 색 + 옅은 그림자. */
@@ -216,7 +219,7 @@
   .ppin::before { content: ""; position: absolute; inset: 0; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
                   background: var(--from-pin); box-shadow: -3px 4px 8px rgba(40,36,120,.38); }
   .ppin.to::before { background: var(--to-pin); box-shadow: -3px 4px 8px rgba(110,70,0,.38); }
-  .ppin > span { position: relative; color: var(--from-pin-ink); font-size: 15px; font-weight: 900; letter-spacing: -.5px; margin-top: -2px; }
+  .ppin > span { position: relative; color: var(--from-pin-ink); font-size: 16px; font-weight: 900; letter-spacing: -.5px; margin-top: -2px; }
   .ppin.to > span { color: var(--to-pin-ink); }
   .ppin.big { width: 60px; height: 60px; }
   .ppin.big > span { font-size: 17px; }
@@ -244,11 +247,11 @@
   .dot.from { background: var(--from); }
   .dot.to { background: var(--to); }
   .field b { display: block; font-size: 22px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .field small { display: block; font-size: 15px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .field small { display: block; font-size: 16px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .field.empty b { color: var(--hint); font-weight: 600; }
   .swap { width: 66px; border-left: 1px solid var(--line); color: var(--sub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
   .swap-ic { font-size: 24px; line-height: 1; }
-  .swap-t { font-size: 14px; font-weight: 800; }
+  .swap-t { font-size: 16px; font-weight: 800; }
   #toField { border-radius: 0 0 0 23px; }   /* 카드 모서리(24px)와 똑같이 둥글게 → 강조 선이 칸 선에 딱 맞아요 */
   #toField.nudge { animation: nudge 1.8s ease-in-out infinite; }
   @keyframes nudge { 0%, 100% { box-shadow: inset 0 0 0 0 var(--to-glow0); } 50% { box-shadow: inset 0 0 0 4px var(--to-glow); } }
@@ -259,10 +262,10 @@
   .intro-links { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
   .plan { margin: 6px 18px 4px; background: var(--info-soft2); border-radius: 16px; padding: 12px 14px; }
   .plan-t { display: flex; align-items: center; font-size: 18px; font-weight: 800; }
-  .plan-x { margin-left: auto; min-height: 44px; padding: 4px 10px; font-size: 15px; color: var(--sub); background: none; border: 0; }
+  .plan-x { margin-left: auto; min-height: 44px; padding: 4px 10px; font-size: 16px; color: var(--sub); background: none; border: 0; }
   .plan-line { font-size: 16px; color: var(--sub); margin: 2px 0 8px; line-height: 1.45; }
   .plan-go { display: block; width: 100%; text-align: left; margin-top: 6px; min-height: 46px; font-size: 17px; }
-  .data-note { margin: 0 16px 24px; font-size: 14px; line-height: 1.5; color: var(--muted); text-align: center; word-break: keep-all; }
+  .data-note { margin: 0 16px 24px; font-size: 16px; line-height: 1.5; color: var(--muted); text-align: center; word-break: keep-all; }
 /* 1-2. 가까운 갈 만한 곳 */
   #home { height: auto; min-height: 100%; }   /* 내용이 길면 최근 목록이 눌려 사라지지 않고 화면이 아래로 길어져요 */
   #home > * { flex-shrink: 0; }
@@ -283,7 +286,7 @@
   .near-item b { white-space: normal; }
   .near-item small { font-size: 17px; white-space: normal; line-height: 1.45; }
   .near-item .go { flex: none; color: var(--hint); font-size: 22px; }
-  .near-tag { display: inline-block; padding: 0 8px; border-radius: 8px; background: var(--primary-soft); color: var(--primary-strong); font-weight: 800; font-size: 15px; white-space: nowrap; }
+  .near-tag { display: inline-block; padding: 0 8px; border-radius: 8px; background: var(--primary-soft); color: var(--primary-strong); font-weight: 800; font-size: 16px; white-space: nowrap; }
   .near-ask { margin: 0 16px; padding: 22px 18px 18px; background: var(--surface); border-radius: 24px; box-shadow: 0 12px 30px rgba(60,64,140,.13); text-align: center; }
   .near-ask .big { font-size: 46px; line-height: 1.2; }
   .near-ask h2 { margin: 8px 0 8px; font-size: 24px; line-height: 1.35; }
@@ -292,7 +295,7 @@
   .near-sub { margin: 20px 18px 8px; font-size: 20px; font-weight: 800; }
 /* 2. 장소 찾기 */
   .pick-ex { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--line); }   /* 옆으로 밀어야 보이면 어르신이 모르셔서 줄을 바꿔요 */
-  .pick-ex > span { flex: none; font-size: 15px; font-weight: 700; color: var(--sub); }
+  .pick-ex > span { flex: none; font-size: 16px; font-weight: 700; color: var(--sub); }
   .pick-ex .chip { flex: none; min-height: 42px; font-size: 16px; color: var(--ink); }
   /* 2. 장소 고르기 (모달) */
   .pick-bar { display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 4px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 4; }
@@ -302,7 +305,7 @@
   .center-pin::after { content: ""; position: absolute; z-index: -1; left: 50%; bottom: -15px; width: 20px; height: 6px; margin-left: -10px; border-radius: 50%; background: rgba(0,0,0,.28); filter: blur(1px); }
   .sugg { position: absolute; inset: 0 0 auto 0; max-height: 100%; overflow-y: auto; background: var(--surface); z-index: 5; }
   .pick-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 4px; font-size: 17px; font-weight: 800; color: var(--sub, var(--muted2)); }
-  .pick-head button { font-size: 15px; color: var(--muted); padding: 8px 0 8px 12px; min-height: 40px; }
+  .pick-head button { font-size: 16px; color: var(--muted); padding: 8px 0 8px 12px; min-height: 40px; }
   .pick-head + .item { border-top: 1px solid var(--line); }
   .quick { position: absolute; left: 12px; top: 12px; z-index: 3; }
   .pick-card { z-index: 4; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
@@ -347,7 +350,7 @@
   .strip > span { flex: 0 0 44px; min-width: 0; padding: 7px 0 6px; border-radius: 12px; background: var(--bg); text-align: center; font-size: 24px; line-height: 1.2; }
   .strip > span b { display: block; font-size: 17px; font-weight: 800; white-space: nowrap; letter-spacing: -0.5px; }
   .strip > span.ride { flex: 1 1 auto; background: var(--info-soft); }
-  .strip > span small { display: block; padding: 0 2px; font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.5px; }
+  .strip > span small { display: block; padding: 0 2px; font-size: 16px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.5px; }
   .strip.many > span small { font-size: 14px; padding: 0; letter-spacing: -0.8px; }
   .strip { align-items: stretch; }
   .strip.many { gap: 0; }
@@ -360,6 +363,12 @@
   .strip > em { flex: none; font-style: normal; color: var(--sub); font-size: 17px; }
   .strip.many > span b { font-size: 15px; }
   .strip.many > em { font-size: 12px; margin: 0 -0.5px; }
+  /* 아주 작은 휴대폰: 걷기 칸과 여백을 줄여 호선·버스 번호가 잘리지 않게 */
+  @media (max-width: 345px) {
+    .choose { padding-left: 10px; padding-right: 10px; } .rbig, .rbig.best { padding-left: 12px; padding-right: 12px; }
+    .strip { gap: 0; } .strip > span { flex-basis: 32px; } .strip.many > span { flex-basis: 28px; } .strip > em { font-size: 12px; }
+    .strip > span small { padding: 0; letter-spacing: -0.8px; } .strip > span b { font-size: 16px; } .strip.many > span b { font-size: 14px; }
+  }
   .detail { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .prev-map { position: relative; height: 21vh; min-height: 140px; flex: none; }
   #preview .tab { min-height: 44px; }
@@ -448,7 +457,7 @@
   .bn-dist { font-size: 46px; font-weight: 900; line-height: 1.05; letter-spacing: -1px; }
   .bn-act { font-size: 24px; font-weight: 800; line-height: 1.25; margin-top: 4px; }
   .bn-mark { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; background: var(--banner-chip); border-radius: 12px; padding: 10px 12px; font-size: 19px; font-weight: 700; }
-  .bn-mark button { flex: none; font-size: 14px; font-weight: 700; color: var(--on-color); opacity: .85; text-decoration: underline; min-height: 40px; }
+  .bn-mark button { flex: none; font-size: 16px; font-weight: 700; color: var(--on-color); opacity: .85; text-decoration: underline; min-height: 40px; }
   .bn-live { margin-top: 8px; font-size: 18px; font-weight: 800; min-height: 1.2em; }
   .guide-map { position: relative; flex: 1; min-height: 160px; }
   .map-btns { position: absolute; right: 10px; top: 10px; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
@@ -497,12 +506,13 @@
   .notice-ic { font-size: 56px; line-height: 1; }
   .notice-card b { font-size: 28px; font-weight: 800; color: var(--ink); line-height: 1.25; }
   .notice-card span#noticeSmall { font-size: 19px; color: var(--sub); }
-  .notice-card small { font-size: 15px; color: var(--hint); margin-top: 4px; }
+  .notice-card small { font-size: 16px; color: var(--hint); margin-top: 4px; }
   @keyframes noticeIn { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 
   .ask-ic { font-size: 72px; line-height: 1; margin-bottom: 8px; }
   .ask h2 { line-height: 1.35; margin-bottom: 18px; word-break: keep-all; }
   .btn-ask { width: 100%; min-height: 58px; margin: 10px 0 14px; border-radius: 14px; font-size: 20px; font-weight: 800; color: var(--ink); background: var(--primary-soft); }
+  .btn-ask.small { min-height: 50px; font-size: 18px; }
 
   /* 정류장 패널: 버스·지하철 단계에서만 지도 아래 */
   .stops { --line-c: var(--bus); flex: none; background: var(--surface); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 14px rgba(0,0,0,.12); padding: 0 16px 10px; position: relative; z-index: 4; display: flex; flex-direction: column; min-height: 0; }
@@ -541,7 +551,7 @@
   .st-list li b { font-size: 21px; font-weight: 700; color: var(--ink); line-height: 1.3; word-break: keep-all; }
   .st-list li.past b { color: #6B6E80; font-weight: 500; }
   .st-list li.end b { font-weight: 900; color: var(--line-c); }
-  .st-list li em { font-style: normal; font-size: 15px; font-weight: 800; color: var(--on-color); background: var(--line-c); border-radius: 8px; padding: 2px 8px; }
+  .st-list li em { font-style: normal; font-size: 16px; font-weight: 800; color: var(--on-color); background: var(--line-c); border-radius: 8px; padding: 2px 8px; }
   .st-list li.past em { background: #6B6E80; }
   .st-list li small { flex-basis: 100%; font-size: 17px; color: var(--sub); }
   .st-list li.here { background: linear-gradient(90deg, transparent 8px, var(--bg) 8px); border-radius: 12px; }
@@ -580,7 +590,7 @@
   .locbox-btns button { flex: 1; border: 0; border-radius: 10px; font-size: 17px; font-weight: 700; padding: 12px 6px; cursor: pointer; }
   .loc-how { background: var(--surface); color: var(--loc-ink); }
   .loc-typed { display: block; width: 100%; margin-top: 10px; border: 0; border-radius: 10px; background: var(--loc); color: var(--on-color); font-size: 19px; font-weight: 800; padding: 14px; cursor: pointer; }
-  .locbox-sub { margin-top: 12px; font-size: 15px; color: var(--loc-sub); }
+  .locbox-sub { margin-top: 12px; font-size: 16px; color: var(--loc-sub); }
   .loc-more { display: block; margin: 4px auto 8px; font-size: 17px; }
   .loc-ask { text-align: center; }
   .loc-ask-pin { font-size: 48px; }
@@ -605,7 +615,7 @@
   .inapp-row span { flex: 1; }
   .inapp-x { border: 0; background: none; font-size: 18px; color: var(--inapp-x); padding: 0 4px; cursor: pointer; }
   .inapp-go { margin-top: 10px; width: 100%; border: 0; border-radius: 10px; background: var(--inapp-go); color: var(--on-color); font-size: 18px; font-weight: 700; padding: 12px; cursor: pointer; }
-  .inapp-help { margin-top: 10px; font-size: 15px; background: var(--surface); border-radius: 8px; padding: 10px; }
+  .inapp-help { margin-top: 10px; font-size: 16px; background: var(--surface); border-radius: 8px; padding: 10px; }
 /* 지도 위 내 위치 표시 */
   /* 지도 위 표시 */
   .me { position: relative; width: 48px; height: 48px; }   /* 12-15: 34 → 48px(현장 테스트 3차 5번) */
@@ -652,7 +662,7 @@
   .banner.ok, .modal .dir.ok { background: var(--grad); }
   .modal .dir { box-shadow: 0 14px 30px rgba(40,44,90,.25); }
   .modal .dir.ok { box-shadow: 0 14px 30px rgba(99,102,241,.4); }
-  .modal .dir.off { box-shadow: 0 14px 30px rgba(255,59,48,.35); }
+  .modal .dir.off { box-shadow: 0 14px 30px rgba(200,30,30,.35); }
   .compass { background: rgba(255,255,255,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
 
   /* 아이콘 동그라미 */
@@ -725,6 +735,14 @@
         <button class="btn-main" id="locModalRetry" type="button">다 했어요, 위치 다시 찾기</button>
         <button class="linkbtn" id="locModalClose" type="button" style="margin:10px auto 14px;display:block">닫기</button>
       </div>
+    </div>
+  </div>
+  <!-- 여행 계획 [지우기]: 실수로 지우지 않게 한 번 물어요 -->
+  <div class="modal" id="planAsk" role="dialog" aria-modal="true" aria-labelledby="planAskTitle" hidden>
+    <div class="sheet safe-bot ask">
+      <h2 id="planAskTitle">여행 계획을 지울까요?</h2>
+      <button class="btn-main" id="planKeep" type="button">그대로 두기</button>
+      <button class="btn-ask small" id="planDel" type="button">지우기</button>
     </div>
   </div>
   <div class="modal" id="locAsk" hidden>
@@ -1015,8 +1033,14 @@ let planMode = "walk", routeSeq = 0;   // 미리보기 탭: walk(도보) | trans
 /* ===== 공통 ===== */
 const $ = id => document.getElementById(id);
 function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); window.scrollTo(0, 0); $("tip").hidden = true; netUI(); }
+// 안내 중에는 알림을 지도 왼쪽 위에 둬요. 위 안내 칸 높이가 바뀌면 같이 움직여요.
+function placeToast() {
+  const m = $("guideMap").parentElement.getBoundingClientRect(), onMap = $("guide").classList.contains("on") && m.height > 0;
+  $("toast").classList.toggle("on-map", onMap); if (onMap) $("toast").style.setProperty("--toast-top", m.top + 10 + "px");
+}
 function toast(t) {
-  const el = $("toast"); el.textContent = t; el.classList.add("on");
+  const el = $("toast"); placeToast(); el.textContent = t; el.classList.add("on");
+  if (!toast.ro && window.ResizeObserver) { toast.ro = new ResizeObserver(() => { if (el.classList.contains("on")) placeToast(); }); toast.ro.observe($("guideMap").parentElement); }
   clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), Math.max(2600, t.length * 90));
 }
 function load(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
@@ -1086,7 +1110,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-16.25";
+const APP_VER = "2026-12-16.26";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1896,7 +1920,7 @@ async function goPreview(fixed, ri) {
     if (ok && seq === routeSeq) {
       const why = `걸어가기엔 멀어서(약 ${km.toFixed(1)}km) 대중교통으로 보여 드려요. 🚶 도보도 눌러 볼 수 있어요.`;
       $("pvHint").textContent = why; $("pvHint").hidden = false;   // 길 한 개를 본 화면
-      if (!$("pvChoose").hidden) $("pvMsg").textContent = why;      // 여러 길 고르는 화면
+      if (!$("pvChoose").hidden) { $("pvMsg").textContent = why; $("pvMsg").classList.remove("busy"); $("pvMsg").classList.add("note"); }      // 여러 길 고르는 화면
     }
   }
   return ok;
@@ -1905,7 +1929,7 @@ const AUTO_TRANSIT_M = 800;   // 직선 0.8km ≈ 걷는 길 1km ≈ 어르신 �
 function clearPreview(msg) {
   stopPvArr();
   $("pvTime").textContent = "-"; $("pvArrive").textContent = ""; $("pvDist").textContent = ""; $("pvSteps").innerHTML = "";
-  $("pvHint").hidden = true; $("pvStair").hidden = true; $("pvWait").hidden = true; $("pvMore").hidden = true; $("walkPref").hidden = true; $("prefModal").hidden = true; $("pvMsg").textContent = msg || ""; $("pvMsg").classList.toggle("busy", /찾는 중/.test(msg || "")); $("pvRetry").hidden = true;
+  $("pvHint").hidden = true; $("pvStair").hidden = true; $("pvWait").hidden = true; $("pvMore").hidden = true; $("walkPref").hidden = true; $("prefModal").hidden = true; $("pvMsg").textContent = msg || ""; $("pvMsg").classList.remove("note"); $("pvMsg").classList.toggle("busy", /찾는 중/.test(msg || "")); $("pvRetry").hidden = true;
   $("pvChoose").hidden = true; $("pvDetail").hidden = true; $("pvActions").hidden = true;
   $("pvInter").hidden = true; document.querySelector("#preview .tabs-wrap").hidden = false;
   $("startBtn").disabled = true;
@@ -2203,7 +2227,11 @@ function renderPlan() {
 $("planLeg1").onclick = () => runLeg(1);
 $("planLeg3").onclick = () => runLeg(3);
 $("planAll").onclick = () => { const p = loadPlan(); if (!p) return; origin = p.fromHere ? HERE : p.from; dest = p.to; renderHome(); goPreview(); };
-$("planClear").onclick = () => { try { localStorage.removeItem("plan"); } catch (e) {} renderPlan(); };
+const closePlanAsk = () => { $("planAsk").hidden = true; };
+$("planClear").onclick = () => { $("planAsk").hidden = false; $("planKeep").focus({ preventScroll: true }); };
+$("planKeep").onclick = closePlanAsk;
+$("planAsk").onclick = e => { if (e.target === $("planAsk")) closePlanAsk(); };
+$("planDel").onclick = () => { closePlanAsk(); try { localStorage.removeItem("plan"); } catch (e) {} renderPlan(); };
 $("tabWalk").onclick = () => { if (planMode === "walk") return; planMode = "walk"; save("mode", planMode); loadRoute(0); };
 $("tabTransit").onclick = () => { if (planMode === "transit") return; planMode = "transit"; save("mode", planMode); loadRoute(0); };
 async function drawPreviewMap() {
@@ -2543,7 +2571,7 @@ async function setMapRot(on, quiet) {
   if (m) { m.setDraggable(!on); if (m.setZoomable) m.setZoomable(!on); }   // 돌린 동안은 끌기·크기를 길벗이 직접 해요
   if (on) follow = true;
   sizeRotBox(); applyRot();
-  if (on && !quiet) toast(heading == null ? "방향을 찾으면 지도가 돌아가요." : "지도가 내가 보는 방향으로 돌아가요.");
+  if (on && !quiet) toast(heading == null ? "방향을 찾으면 지도가 돌아가요." : "보는 방향으로 지도가 돌아요.");
 }
 $("rotBtn").onclick = () => setMapRot(!rotOn);
 window.addEventListener("resize", () => { if (rotOn) sizeRotBox(); });
@@ -2898,7 +2926,7 @@ async function startCompass() {
     compassAsking = false;
     if (rotOn) setMapRot(false, true);   // 나침반이 없으면 지도를 돌릴 수 없어요
     if (modalOpen && cur.bearing != null) $("dirText").textContent = "나침반을 쓸 수 없어요. 첫 안내를 보고 출발하세요";
-    toast("나침반을 쓸 수 없어요. 화살표 대신 안내 문장을 보고 가세요."); return;
+    toast("나침반이 안 돼요. 글을 보고 가세요."); return;
   }
   if (!compassOn) {
     window.addEventListener("ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation", onOrient);
@@ -3000,7 +3028,7 @@ $("askNo").onclick = async () => {
   if (w && w.side <= 35) { liveGuide(); return; }   // 아직 길 위면 그대로 이어 가요
   // 길에서 벗어났으면 지금 자리에서 다시 찾아요
   const was = cur, from = { name: "현재 위치", x: lastPos.lng, y: lastPos.lat };
-  toast("지금 계신 곳에서 길을 다시 찾고 있어요.");
+  toast("길을 다시 찾고 있어요.");
   try {
     const d = await api("/walk", { sx: from.x, sy: from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name, pref: walkPref() });
     if (!guiding || cur !== was) return;
@@ -3008,7 +3036,7 @@ $("askNo").onclick = async () => {
     cur = { ...cur, from, mode: "walk", routes: null, ri: 0, steps: d.steps, path: d.path, i: 0, bearing: d.startBearing ?? null, minutes: d.totalMinutes, meters: d.totalMeters };
     resetNotices(); arriveSeen = false; follow = true;
     drawGuideMap(); goStep(0);
-  } catch (e) { if (guiding && cur === was) { toast("길을 다시 못 찾았어요. 지도에서 도착 핀을 보고 가세요."); liveGuide(); } }
+  } catch (e) { if (guiding && cur === was) { toast("길을 못 찾았어요. 도착 핀을 보고 가세요."); liveGuide(); } }
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden) markAway(); else backFromAway(); });
 window.addEventListener("pagehide", markAway);
