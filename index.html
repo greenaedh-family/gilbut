@@ -237,8 +237,8 @@
   .home-head { padding: 22px 18px 10px; }
   .home-head h1 { font-size: 30px; margin: 0; letter-spacing: -0.5px; }
   .route-card { margin: 8px 16px; background: var(--surface); border-radius: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.06); display: flex; align-items: stretch; }
-  .route-fields { flex: 1; padding: 6px 0; }
-  .field { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 16px; min-height: 70px; }
+  .route-fields { flex: 1; }
+  .field { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 16px 16px; min-height: 76px; }
   .field + .field { border-top: 1px solid var(--line); }
   .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
   .dot.from { background: var(--from); }
@@ -249,8 +249,9 @@
   .swap { width: 66px; border-left: 1px solid var(--line); color: var(--sub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
   .swap-ic { font-size: 24px; line-height: 1; }
   .swap-t { font-size: 14px; font-weight: 800; }
+  #toField { border-radius: 0 0 0 23px; }   /* 카드 모서리(24px)와 똑같이 둥글게 → 강조 선이 칸 선에 딱 맞아요 */
   #toField.nudge { animation: nudge 1.8s ease-in-out infinite; }
-  @keyframes nudge { 0%, 100% { box-shadow: inset 0 0 0 0 var(--to-glow0); } 50% { box-shadow: inset 0 0 0 3px var(--to-glow); } }
+  @keyframes nudge { 0%, 100% { box-shadow: inset 0 0 0 0 var(--to-glow0); } 50% { box-shadow: inset 0 0 0 4px var(--to-glow); } }
   .route-fields.swapped #fromField { animation: fromDown .45s ease-out; }
   .route-fields.swapped #toField { animation: toUp .45s ease-out; }
   @keyframes fromDown { from { transform: translateY(70px); opacity: .4; } to { transform: none; opacity: 1; } }
@@ -1024,7 +1025,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-15.20";
+const APP_VER = "2026-12-16.21";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1607,7 +1608,7 @@ if (IN_APP && API_BASE) {
    앱을 열 때마다 한 번, 모두 3번까지. 🎤를 써 봤거나 말로 찾기가 안 되는 브라우저면 안 보여요. 글자를 치거나 🎤를 누르면 사라져요. */
 let micHinted = false;
 function showMicHint() {
-  if (!API_BASE || micHinted || tourAt >= 0 || !load("tourDone", false) || !SR || IN_APP || load("micUsed", false)) return;
+  if (!API_BASE || micHinted || tourAt >= 0 || (TOUR_ON && !load("tourDone", false)) || !SR || IN_APP || load("micUsed", false)) return;
   const n = load("micHint", 0); if (n >= 3) return;
   micHinted = true; save("micHint", n + 1); $("micHint").hidden = false;
 }
@@ -2175,7 +2176,6 @@ function startGuide(restored) {
   follow = true; wasOff = false; lastAdvance = Date.now();
   resetNotices(); arriveSeen = false;   // 가운데 알림은 안내마다 새로
   show("guide");
-  showTip("guide", $("banner"), "화살표 쪽으로 걸으세요. 갈림길에 가까워지면 소리와 진동으로 알려 드려요.");
   // 지도 방향: 처음엔 '보는 방향'이 기본(2026-12-11 사용자 결정), 그다음부터는 지난번에 고른 대로
   if (API_BASE && load("rotMap", true) !== rotOn) setMapRot(load("rotMap", true), true);
   drawStep();
@@ -2562,6 +2562,18 @@ function pointAt(along) {
   }
   return P[P.length - 1];
 }
+// 앞 25m 안에서 길이 정말 휘거나 꺾이는지: "left" / "right" / ""(똑바른 길).
+// 예전엔 화살표가 기운 것만 보고 '굽어요'라고 해서, 위치가 길 옆으로 조금만 벗어나도 똑바른 길을 굽었다고 했어요(현장 테스트 6차).
+function bendAhead(along, until) {
+  const end = Math.min(along + 25, until, pathIndex().total);
+  const dir = (a, b) => { const p = pointAt(Math.max(0, a)), q = pointAt(Math.min(b, pathIndex().total)); return geoDist(Number(p[0]), Number(p[1]), Number(q[0]), Number(q[1])) < 2 ? null : geoBearing(Number(p[0]), Number(p[1]), Number(q[0]), Number(q[1])); };
+  const now = dir(along - 2, along + 2); if (now == null) return "";
+  for (let a = along + 4; a <= end; a += 3) {
+    const b = dir(a - 2, a + 2); if (b == null) continue;
+    const t = (b - now + 540) % 360 - 180; if (Math.abs(t) > 25) return t > 0 ? "right" : "left";
+  }
+  return "";
+}
 // 다른 앱에 갔다 오면 예전 위치·방향으로 판단하지 않게, 새 위치가 올 때까지 기다려요(8초 넘으면 그냥 써요).
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || !guiding) return;
@@ -2660,9 +2672,14 @@ function liveGuide() {
     return;
   }
   c.textContent = "↑";
-  setRot(c, rel);
+  // 맞게 가는데 위치만 길 옆(20m 안)으로 벗어난 때: 화살표도 길이 뻗은 쪽을 가리켜요("맞아요"인데 화살표는 옆을 가리키면 헷갈려요).
+  const bend = !aimOk && alongOk && onPath ? bendAhead(w.along, w.next) : "";
+  if (!aimOk && alongOk && !bend && w.side <= 20) {
+    const p0 = pointAt(w.along), p1 = pointAt(Math.min(w.along + 8, pathIndex().total));
+    setRot(c, (geoBearing(Number(p0[0]), Number(p0[1]), Number(p1[0]), Number(p1[1])) - heading + 360) % 360);
+  } else setRot(c, rel);
   bn.className = "banner" + (red ? " off" : ok ? " ok" : "");
-  live.textContent = offShown ? "⚠ 길에서 벗어났어요. 화살표 쪽으로 가세요" : atEnd && !aimOk ? "거의 다 왔어요. 주변을 살펴보세요" : aimOk ? "✔ 방향이 맞아요" : ok ? bt && bt.dist === "지금" ? "✔ 방향이 맞아요" : `✔ 방향이 맞아요 · 곧 ${rel < 180 ? "오른쪽" : "왼쪽"}으로 ${turnHere === (rel < 180 ? "right" : "left") ? "돌아요" : "굽어요"}` : (rel < 180 ? "↻ 오른쪽으로 돌아 주세요" : "↺ 왼쪽으로 돌아 주세요");
+  live.textContent = offShown ? "⚠ 길에서 벗어났어요. 화살표 쪽으로 가세요" : atEnd && !aimOk ? "거의 다 왔어요. 주변을 살펴보세요" : aimOk ? "✔ 방향이 맞아요" : ok ? !bend || bt && bt.dist === "지금" ? "✔ 방향이 맞아요" : `✔ 방향이 맞아요 · 곧 ${bend === "right" ? "오른쪽" : "왼쪽"}으로 ${turnHere === bend ? "돌아요" : "굽어요"}` : (rel < 180 ? "↻ 오른쪽으로 돌아 주세요" : "↺ 왼쪽으로 돌아 주세요");
 }
 
 /* 출발 방향 모달 */
@@ -3134,7 +3151,9 @@ const TOUR = [
 ];
 let tourAt = -1, tourTimer = null, tourWait = false, tourEnd = "";
 const tourEl = s => !s.el ? null : typeof s.el === "function" ? s.el() : $(s.el);
-function maybeTour() { if (API_BASE && canStore && !load("tourDone", false)) setTimeout(() => { if (tourAt < 0 && !load("tourDone", false)) startTour(); }, 500); }
+// 사용법 따라 하기를 잠시 숨겨 둬요(사용자 요청 12-16, 현장 테스트 때 불편해서). 다시 켜려면 true로 바꿔요.
+const TOUR_ON = false;
+function maybeTour() { if (TOUR_ON && API_BASE && canStore && !load("tourDone", false)) setTimeout(() => { if (tourAt < 0 && !load("tourDone", false)) startTour(); }, 500); }
 function startTour() {
   show("home"); $("tip").hidden = true;
   tourAt = 0; tourEnd = ""; $("coach").hidden = false; drawTour();
@@ -3203,7 +3222,7 @@ $("coach").onclick = e => {
   if (!s.dry) btn.click();
   setTimeout(nextTour, s.dry ? 0 : 350);   // 화면이 바뀐 뒤에 다음 말풍선
 };$("tourAgain").onclick = () => startTour();
-$("tourAgain").hidden = !API_BASE;
+$("tourAgain").hidden = !API_BASE || !TOUR_ON;
 
 /* ===== 상황별 도움말: 처음 한 번만 ===== */
 function showTip(key, el, text) {
