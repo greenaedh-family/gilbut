@@ -343,13 +343,22 @@
   .rbig .info { font-size: 17px; color: var(--sub); margin-top: 8px; }
   /* 구간별 시간: 🚶6분 › 🚇15분 › 🚶3분 … */
   .strip { display: flex; align-items: center; gap: 3px; margin-top: 10px; }
-  .strip > span { flex: 0 1 60px; min-width: 0; padding: 7px 2px 6px; border-radius: 12px; background: var(--bg); text-align: center; font-size: 24px; line-height: 1.2; }
+  .strip > span { flex: 0 0 44px; min-width: 0; padding: 7px 0 6px; border-radius: 12px; background: var(--bg); text-align: center; font-size: 24px; line-height: 1.2; }
   .strip > span b { display: block; font-size: 17px; font-weight: 800; white-space: nowrap; letter-spacing: -0.5px; }
-  .strip > span.ride { background: var(--info-soft); }
+  .strip > span.ride { flex: 1 1 auto; background: var(--info-soft); }
+  .strip > span small { display: block; padding: 0 2px; font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.5px; }
+  .strip.many > span small { font-size: 14px; padding: 0; letter-spacing: -0.8px; }
+  .strip { align-items: stretch; }
+  .strip.many { gap: 0; }
+  .strip.many > span { flex-basis: 30px; }
+  .strip.many > span.ride { flex: 1 1 auto; }
+  .strip > span { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .strip > span small { max-width: 100%; }
+  .strip > em { align-self: center; }
   .strip > span.ride b { color: var(--info); }
   .strip > em { flex: none; font-style: normal; color: var(--sub); font-size: 17px; }
   .strip.many > span b { font-size: 15px; }
-  .strip.many > em { font-size: 13px; }
+  .strip.many > em { font-size: 12px; margin: 0 -0.5px; }
   .detail { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .prev-map { position: relative; height: 21vh; min-height: 140px; flex: none; }
   #preview .tab { min-height: 44px; }
@@ -691,10 +700,19 @@
     <button class="chip plan-go" id="planAll" type="button">전체 계획 다시 보기</button>
   </div>
   <div class="locbox" id="locBox" hidden>
+    <!-- 위치가 켜져 있는데 오래 걸리거나 못 찾았을 때 -->
+    <div id="locBoxFind" hidden>
+      <div id="locFindTxt"></div>
+      <button class="loc-typed" id="locFind" type="button">위치 다시 찾기</button>
+      <div class="locbox-btns"><button class="loc-how" id="locFindTyped" type="button">출발지 직접 찾기</button></div>
+    </div>
+    <!-- 위치가 꺼져 있을 때 -->
+    <div id="locBoxOff">
     <div><b>📍 지금 위치를 알 수 없어요</b><br>출발할 곳을 직접 골라 주세요.</div>
     <button class="loc-typed" id="locTyped" type="button">출발지 직접 찾기</button>
     <div class="locbox-sub">위치를 켜고 싶으면</div>
     <div class="locbox-btns"><button class="loc-how" id="locHow" type="button">켜는 방법 보기</button><button class="loc-how" id="locRetry" type="button">위치 다시 찾기</button></div>
+    </div>
   </div>
   <div class="modal" id="locModal" hidden>
     <div class="sheet safe-bot loc-sheet">
@@ -1067,7 +1085,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-16.23";
+const APP_VER = "2026-12-16.24";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1090,7 +1108,7 @@ function trackSearch(q, result, n) {
 }
 // 위치 오류를 이유별로(1: 허락 안 됨, 3: 오래 걸림). 허락이 막혔으면 첫 화면에 '켜는 방법' 상자를 띄워요.
 // 웹페이지는 설정 앱을 바로 열 수 없어서(애플·구글이 막아 둠), 따라 하기 쉬운 단계 안내로 대신해요.
-const LOC_OFF = "위치 사용이 꺼져 있어요";
+const LOC_OFF = "위치 사용이 꺼져 있어요", LOC_NONE = "위치를 찾지 못했어요";
 function posErrorText(code) {
   if (code === 1) return LOC_OFF + ". '켜는 방법 보기'를 따라 해 주세요.";
   if (code === 3) return "위치를 찾는 데 오래 걸려요. 하늘이 보이는 곳에서 잠시 뒤 다시 해 주세요.";
@@ -1124,7 +1142,11 @@ function locSteps() {
     "길벗으로 돌아와서 아래 <b>위치 다시 찾기</b>를 눌러요.",
   ]];
 }
-function showLocBox(on) { $("locBox").hidden = !on; }
+// 주황 상자: 꺼져 있으면 켜는 방법(기본), 오래 걸리거나 못 찾았으면(find에 문구) 큰 [위치 다시 찾기] (2026-12-16)
+function showLocBox(on, find) {
+  $("locBox").hidden = !on; $("locBoxOff").hidden = !!find; $("locBoxFind").hidden = !find;
+  if (find) $("locFindTxt").textContent = find;
+}
 function openLocHelp() {
   const [easy, more] = locSteps(), li = a => a.map(s => `<li>${s}</li>`).join("");
   $("locSteps").innerHTML = li(easy); $("locSteps2").innerHTML = li(more);
@@ -1147,7 +1169,7 @@ async function retryLocation(btn) {
   if ($("locBox").hidden) { $("locModal").hidden = true; toast("위치를 찾았어요."); }
   else if (b) {
     // 허락이 막힌 게 아니면(오래 걸림 등) 그 이유를 그대로 알려 줘요.
-    toast(hereText === LOC_OFF ? "아직 위치가 꺼져 있어요. '다른 방법'도 해 보세요. 어려우면 출발지를 직접 골라도 돼요." : hereText);
+    toast(hereText === LOC_OFF ? "아직 위치가 꺼져 있어요. '다른 방법'도 해 보세요. 어려우면 출발지를 직접 골라도 돼요." : hereText === LOC_NONE ? "아직 위치를 못 찾았어요. 출발지를 직접 골라도 돼요." : hereText);
     if (!$("locModal").hidden) showMoreLocSteps();
   }
 }
@@ -1174,7 +1196,7 @@ function getPosition() {
   return new Promise((ok, fail) => navigator.geolocation
     ? navigator.geolocation.getCurrentPosition(
         p => { lastPos = { lat: p.coords.latitude, lng: p.coords.longitude }; posAcc = p.coords.accuracy; ok(lastPos); },
-        e => fail(new Error(posErrorText(e && e.code))),
+        e => fail(Object.assign(new Error(posErrorText(e && e.code)), { pos: (e && e.code) || 2 })),
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 })
     : fail(new Error("이 휴대폰에서는 위치를 쓸 수 없어요.")));
 }
@@ -1303,12 +1325,14 @@ async function locateHere() {
   if (!API_BASE) { renderHome(); return; }
   try {
     const pos = await getPosition();
+    showLocBox(false);   // 위치는 찾았어요. 아래 주소만 못 받아도 길 찾기는 돼요
     const a = await api("/address", { x: pos.lng, y: pos.lat });
     hereText = a.name ? `${a.dong ? a.dong + " · " : ""}${a.name} 근처` : "";
-    showLocBox(false);
   } catch (e) {
     // 켜는 방법처럼 긴 안내는 첫 화면 작은 글씨엔 짧게, 전체는 알림으로 보여 줘요.
-    if (e.message.startsWith(LOC_OFF)) { hereText = LOC_OFF; showLocBox(true); } else hereText = e.message;
+    if (e.message.startsWith(LOC_OFF)) { hereText = LOC_OFF; showLocBox(true); }
+    else if (e.pos) { hereText = LOC_NONE; showLocBox(true, e.pos === 3 ? "위치를 찾는 데 오래 걸려요. 하늘이 보이는 곳에서 다시 눌러 주세요." : "지금 위치를 찾지 못했어요. 다시 눌러 주세요."); }
+    else hereText = e.message;
   }
   renderHome();
 }
@@ -1976,6 +2000,8 @@ function legsOf(r) {
   return legs;
 }
 const rideName = s => s.mode === "subway" ? s.line : `${s.lineType === "마을" ? "마을버스" : "버스"} ${s.line}번`;
+// 카드 아이콘 아래 짧은 노선 이름: 5호선 / 320번 / 여러 대면 320번 외
+const shortLine = s => { const [a, ...more] = String(s.line || "").split("·"); return !a ? "" : (s.mode === "subway" ? a : a + "번") + (more.length ? " 외" : ""); };
 const stairText = v => v === "maybe" ? "계단이 있을 수 있어요" : "계단이 있어요";
 function renderLegs(r) {
   const legs = legsOf(r), first = legs.findIndex(l => l.ride), last = legs.map(l => l.ride).lastIndexOf(true);
@@ -2007,7 +2033,7 @@ function renderChoose() {
     const b = document.createElement("button");
     b.type = "button"; b.className = "rbig" + (k === 0 ? " best" : "");
     b.innerHTML = `${k === 0 ? '<span class="badge">⭐ 추천</span>' : ""}<div class="t"><span></span><small></small></div><div class="strip"></div><div class="info"></div>`;
-    b.querySelector(".t span").textContent = minText(r.totalMinutes);
+    b.querySelector(".t span").textContent = (r.totalMinutes ? "약 " : "") + minText(r.totalMinutes);   // 고르면 실제 걷는 길로 다시 계산해서 조금 달라질 수 있어요
     b.querySelector(".t small").textContent = r.totalMinutes ? `도착 ${clock(r.totalMinutes)}` : "";
     const strip = b.querySelector(".strip"), legs = legsOf(r);
     strip.classList.toggle("many", legs.length > 5);
@@ -2017,7 +2043,9 @@ function renderChoose() {
       if (l.ride) c.className = "ride";
       c.setAttribute("aria-label", `${l.ride ? rideName(l.s) : "걷기"} ${l.min}분`);
       m.textContent = l.min ? `${l.min}분` : "-";
-      c.append(l.ride ? ARROWS[l.s.turn] : "🚶", m); strip.append(c);
+      c.append(l.ride ? ARROWS[l.s.turn] : "🚶");
+      if (l.ride) { const nm = document.createElement("small"); nm.textContent = shortLine(l.s); c.append(nm); }
+      c.append(m); strip.append(c);
     });
     b.querySelector(".info").textContent = [r.transfers ? `갈아타기 ${r.transfers}번` : "갈아타기 없음", r.fare ? `${r.fare.toLocaleString()}원` : ""].filter(Boolean).join(" · ");
     b.onclick = () => pickRoute(k);
@@ -3395,8 +3423,8 @@ renderHome();
 // 저장소를 못 쓰는 브라우저(사생활 보호 모드 등)는 매번 소개가 뜨지 않게 건너뛰어요.
 const canStore = (() => { try { localStorage.setItem("_t", "1"); localStorage.removeItem("_t"); return true; } catch (e) { return false; } })();
 $("locHow").onclick = openLocHelp;
-$("locRetry").onclick = e => retryLocation(e.currentTarget);
-$("locTyped").onclick = () => $("fromField").click();
+$("locRetry").onclick = $("locFind").onclick = e => retryLocation(e.currentTarget);
+$("locTyped").onclick = $("locFindTyped").onclick = () => $("fromField").click();
 $("locModalRetry").onclick = e => retryLocation(e.currentTarget);
 $("locModalClose").onclick = () => { $("locModal").hidden = true; };
 $("locMore").onclick = showMoreLocSteps;
