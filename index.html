@@ -1025,7 +1025,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-16.21";
+const APP_VER = "2026-12-16.22";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -3086,6 +3086,8 @@ const INTRO = [
   { ic: "🧭", title: "운전은 내려놓아도\n가고 싶은 곳은 그대로니까",
     body: "공원 산책, 친구와의 약속,\n맛있는 밥 한 끼.\n\n버스와 지하철, 그리고 두 발로\n<b>어디든 자유롭게</b> 다니실 수 있게\n길벗이 함께할게요." },
 ];
+// 서비스 소개를 잠시 숨겨 둬요(사용자 요청 12-16). 다시 켜려면 true로 바꿔요([길벗 이야기 다시 보기]도 함께).
+const INTRO_ON = false;
 let introAt = 0, introDone = null;
 function drawIntro() {
   const p = INTRO[introAt], last = introAt === INTRO.length - 1;
@@ -3106,6 +3108,7 @@ function closeIntro() {
 $("introNext").onclick = () => { if (introAt < INTRO.length - 1) { introAt++; drawIntro(); } else closeIntro(); };
 $("introSkip").onclick = closeIntro;
 $("introAgain").onclick = () => openIntro();
+$("introAgain").hidden = !INTRO_ON;
 
 /* ===== 시작 화면(스플래시) — 기획서 §22 ===== */
 const APP_NAME = "길벗";   // 이름이 정해지면 여기만 바꿔요
@@ -3151,8 +3154,8 @@ const TOUR = [
 ];
 let tourAt = -1, tourTimer = null, tourWait = false, tourEnd = "";
 const tourEl = s => !s.el ? null : typeof s.el === "function" ? s.el() : $(s.el);
-// 사용법 따라 하기를 잠시 숨겨 둬요(사용자 요청 12-16, 현장 테스트 때 불편해서). 다시 켜려면 true로 바꿔요.
-const TOUR_ON = false;
+// 사용법 따라 하기 켜기/끄기. 끄면 [사용법 다시 보기]도 함께 숨어요.
+const TOUR_ON = true;
 function maybeTour() { if (TOUR_ON && API_BASE && canStore && !load("tourDone", false)) setTimeout(() => { if (tourAt < 0 && !load("tourDone", false)) startTour(); }, 500); }
 function startTour() {
   show("home"); $("tip").hidden = true;
@@ -3255,7 +3258,7 @@ $("locModalRetry").onclick = e => retryLocation(e.currentTarget);
 $("locModalClose").onclick = () => { $("locModal").hidden = true; };
 $("locMore").onclick = showMoreLocSteps;
 if (API_BASE) checkLocPermission();
-if (canStore && !load("introSeen", false)) openIntro(startLocate); else startLocate();
+if (INTRO_ON && canStore && !load("introSeen", false)) openIntro(startLocate); else startLocate();
 restoreTrip();
 
 /* 모의 현장 테스트(tools/sim) 손잡이: 주소에 ?sim=1이 있을 때만 만들어요. 평소에는 없어요. */
