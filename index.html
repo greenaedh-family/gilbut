@@ -173,7 +173,6 @@
   .tabs { display: flex; gap: 6px; background: var(--bg); border-radius: 14px; padding: 4px; margin-bottom: 12px; }
   .tab { flex: 1; min-height: 48px; border-radius: 11px; font-size: 19px; font-weight: 800; color: var(--sub); }
   .tab.on { background: var(--surface); color: var(--primary-strong); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-  .lines { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
   .ln { font-size: 15px; font-weight: 800; color: var(--on-color); border-radius: 6px; padding: 2px 7px; }
   .ln.bus { background: var(--bus); } .ln.subway { background: var(--subway); } .ln.town { background: var(--town); }
   .steps li i.walk { background: var(--primary-soft); color: var(--primary-strong); }
@@ -188,7 +187,7 @@
   .tag { flex: none; color: var(--on-color); font-size: 14px; font-weight: 800; border-radius: 8px; padding: 3px 8px; line-height: 1.3; text-shadow: 0 1px 1px rgba(0,0,0,.18); }
   .tag.from { background: var(--grad); box-shadow: 0 4px 10px rgba(99,102,241,.40), inset 0 1px 0 rgba(255,255,255,.35); }
   .tag.to { background: var(--to-grad); box-shadow: 0 4px 10px rgba(229,138,0,.40), inset 0 1px 0 rgba(255,255,255,.35); }
-  .pvrow .tag { font-size: 12px; padding: 1px 6px; border-radius: 6px; }
+  .pvline .tag { font-size: 14px; padding: 2px 7px; border-radius: 7px; }
 
 /* 지도 위 말풍선 핀(출발·도착·지금 단계): 둥근 칸 + 아래 꼬리 + 바닥 그림자.
    꼬리 끝이 그 자리를 가리켜요(지도 yAnchor 1). */
@@ -328,13 +327,10 @@
   #pvMsg:empty { display: none; }
   /* 3. 경로 미리보기 */
   .prev-head { display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 4px; background: var(--surface); border-bottom: 1px solid var(--line); }
-  .prev-head .ft { flex: 1; font-size: 17px; line-height: 1.35; }
-  .prev-head .ft { min-width: 0; }
-  .pvrow { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; padding: 2px 4px; border: 0; background: none; font: inherit; color: inherit; text-align: left; border-radius: 8px; cursor: pointer; }
-  .pvrow:active { background: var(--press); }
-  .pvrow .dot { display: inline-block; width: 10px; height: 10px; flex: none; }
-  .pvrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pvrow .chg { flex: none; font-size: 14px; font-weight: 600; color: var(--sub); }
+  .pvline { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; font-size: 19px; line-height: 1.35; }
+  .pvline .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+  .pvline .nm.from { flex: 0 1 auto; max-width: 26%; font-size: 17px; font-weight: 600; }
+  .pvline .to-ar { flex: none; color: var(--sub); }
   .tabs-wrap { background: var(--surface); padding: 4px 14px; border-bottom: 1px solid var(--line); }
   .choose { flex: 1; overflow-y: auto; padding: 14px 16px 24px; }
   .choose-title { font-size: 18px; font-weight: 800; color: var(--sub); margin: 2px 2px 10px; }
@@ -344,15 +340,54 @@
   .rbig .t { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
   .rbig.best .t { font-size: 38px; }
   .rbig .t small { font-size: 18px; color: var(--sub); font-weight: 600; margin-left: 8px; letter-spacing: 0; }
-  .rbig .info { font-size: 16px; color: var(--sub); margin-top: 6px; }
-  .rbig .go { display: block; text-align: right; color: var(--primary-strong); font-size: 18px; font-weight: 800; margin-top: 8px; }
+  .rbig .info { font-size: 17px; color: var(--sub); margin-top: 8px; }
+  /* 구간별 시간: 🚶6분 › 🚇15분 › 🚶3분 … */
+  .strip { display: flex; align-items: center; gap: 3px; margin-top: 10px; }
+  .strip > span { flex: 0 1 60px; min-width: 0; padding: 7px 2px 6px; border-radius: 12px; background: var(--bg); text-align: center; font-size: 24px; line-height: 1.2; }
+  .strip > span b { display: block; font-size: 17px; font-weight: 800; white-space: nowrap; letter-spacing: -0.5px; }
+  .strip > span.ride { background: var(--info-soft); }
+  .strip > span.ride b { color: var(--info); }
+  .strip > em { flex: none; font-style: normal; color: var(--sub); font-size: 17px; }
+  .strip.many > span b { font-size: 15px; }
+  .strip.many > em { font-size: 13px; }
   .detail { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .prev-map { position: relative; height: 21vh; min-height: 140px; flex: none; }
   #preview .tab { min-height: 44px; }
-  .walk-pref { display: flex; gap: 18px; padding: 8px 4px 2px; font-size: 18px; font-weight: 700; }
-  .walk-pref[hidden] { display: none; }
-  .walk-pref label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
-  .walk-pref input { width: 24px; height: 24px; accent-color: var(--primary); margin: 0; }
+  /* 걷기: 단계를 접어 두면 지도가 남는 자리를 모두 써요 */
+  .detail.fold .prev-map { flex: 1; height: auto; }
+  .detail.fold .sum-area { flex: none; padding-bottom: 12px; }
+  .detail.fold .steps { display: none; }
+  .more { display: block; width: 100%; min-height: 50px; margin-top: 10px; border-radius: 14px; background: var(--primary-soft); color: var(--primary-strong); font-size: 18px; font-weight: 800; }
+  .more[hidden], .stair[hidden], .pv-wait[hidden] { display: none; }
+  .stair { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--note-bg); color: var(--note-ink); }
+  .stair .st-ic { flex: none; font-size: 26px; line-height: 1; }
+  .stair div { flex: 1; min-width: 0; }
+  .stair b { display: block; font-size: 18px; }
+  .stair small { display: block; font-size: 17px; }
+  .stair button { flex: none; min-height: 48px; padding: 8px 14px; border-radius: 12px; background: var(--surface); color: var(--note-ink); font-size: 18px; font-weight: 800; }
+  .pv-wait { flex: none; padding: 4px 0 10px; font-size: 16px; color: var(--sub); }
+  /* 대중교통 구간 목록: 오른쪽에 시간 */
+  #preview .legs .steps li { align-items: center; border-top: 0; padding: 6px 10px; font-size: 19px; font-weight: 800; }
+  #preview .legs .steps li > div { flex: 1; min-width: 0; }
+  #preview .legs .steps li small { font-size: 16px; font-weight: 600; }
+  #preview .legs .steps li > u { flex: none; text-decoration: none; font-size: 20px; }
+  #preview .legs .steps li.ride { background: var(--info-soft); border-radius: 14px; }
+  #preview .legs .steps li.ride > u { color: var(--info); }
+  /* 길 필터 창 */
+  .modal .pref-sheet { text-align: left; background: var(--surface); }
+  .pref-sheet h2 { font-size: 24px; margin-bottom: 4px; }
+  .popt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; margin-top: 10px; padding: 10px 14px; text-align: left; border: 2px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .popt.on { border-color: var(--primary); background: var(--primary-soft); }
+  .popt:disabled { opacity: .6; }
+  .popt .rd { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--hint); background: var(--surface); }
+  .popt.on .rd { border: 8px solid var(--primary); }
+  .popt div { flex: 1; min-width: 0; }
+  .popt b { display: block; font-size: 21px; }
+  .popt small { display: block; font-size: 17px; color: var(--sub); }
+  .popt small .bad { color: var(--note-ink); font-weight: 800; }
+  .popt small .good { color: var(--info); font-weight: 800; }
+  .popt u { flex: none; text-decoration: none; font-size: 23px; font-weight: 800; }
+  .pref-sheet .btn-main { margin-top: 14px; }
   #preview .steps li { padding: 7px 0; }
   .map-hint { position: absolute; inset: 0; z-index: 4; background: var(--overlay); color: var(--on-color); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 20px; font-weight: 800; line-height: 1.4; pointer-events: none; transition: opacity .35s; }
   .map-hint.gone { opacity: 0; }
@@ -741,19 +776,14 @@
   <div class="safe-top" style="background:var(--white)"></div>
   <div class="prev-head">
     <button class="iconbtn" id="prevBack" type="button" aria-label="뒤로">←</button>
-    <div class="ft">
-      <button class="pvrow" id="pvFromRow" type="button" aria-label="출발지 바꾸기"><span class="tag from">출발</span><span class="nm" id="pvFrom"></span><span class="chg">바꾸기</span></button>
-      <button class="pvrow" id="pvToRow" type="button" aria-label="도착지 바꾸기" style="font-weight:800"><span class="tag to">도착</span><span class="nm" id="pvTo"></span><span class="chg">바꾸기</span></button>
+    <div class="pvline">
+      <span class="tag from">출발</span><span class="nm from" id="pvFrom"></span><span class="to-ar" aria-hidden="true">→</span><span class="tag to">도착</span><b class="nm" id="pvTo"></b>
     </div>
   </div>
   <div class="tabs-wrap">
     <div class="tabs" role="tablist" style="margin:0">
       <button class="tab on" id="tabWalk" type="button" role="tab">🚶 도보</button>
       <button class="tab" id="tabTransit" type="button" role="tab">🚌 대중교통</button>
-    </div>
-    <div class="walk-pref" id="walkPref" role="radiogroup" aria-label="걷는 길 고르기">
-      <label><input type="radio" name="wpref" value="short"><span>가장 짧은 길</span></label>
-      <label><input type="radio" name="wpref" value="comfort"><span>큰길 위주</span></label>
     </div>
   </div>
   <div class="msg" id="pvMsg" style="margin:10px 18px 0"></div>
@@ -783,15 +813,27 @@
       <div class="zoom" id="zoomBox" hidden><button id="zoomIn" type="button" aria-label="지도 크게">＋</button><button id="zoomOut" type="button" aria-label="지도 작게">－</button></div>
     </div>
     <div class="sum-area">
-      <div class="sum"><b id="pvTime">-</b><span class="arrive-at" id="pvArrive"></span><button class="chip other" id="pvOther" type="button" hidden>‹ 다른 경로</button></div>
+      <div class="sum"><b id="pvTime">-</b><span class="arrive-at" id="pvArrive"></span><button class="chip other" id="pvOther" type="button" hidden>‹ 다른 경로</button><button class="chip other" id="walkPref" type="button" aria-haspopup="dialog" hidden></button></div>
       <div class="sum-sub" id="pvDist"></div>
       <div class="hint" id="pvHint" hidden></div>
+      <div class="stair" id="pvStair" hidden><span class="st-ic" aria-hidden="true">⚠</span><div><b id="pvStairT"></b><small id="pvStairS"></small></div><button id="pvStairGo" type="button" hidden>바꾸기</button></div>
+      <button class="more" id="pvMore" type="button" aria-expanded="false" aria-controls="pvSteps" hidden>길 자세히 보기 ▾</button>
       <ol class="steps" id="pvSteps"></ol>
+      <div class="pv-wait" id="pvWait" hidden></div>
     </div>
   </div>
   <div class="prev-actions safe-bot" id="pvActions" hidden style="background:var(--white);padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)">
     <button class="chip" id="soundChip" type="button">🔇 소리 끔</button>
     <button class="btn-main" id="startBtn" type="button">안내 시작</button>
+  </div>
+  <!-- 길 필터: 가장 짧은 길 / 계단 피하기 / 큰길 위주 -->
+  <div class="modal" id="prefModal" role="dialog" aria-modal="true" aria-labelledby="prefTitle" hidden>
+    <div class="sheet safe-bot pref-sheet">
+      <h2 id="prefTitle">어떤 길로 갈까요?</h2>
+      <div id="prefList" role="radiogroup" aria-labelledby="prefTitle"></div>
+      <button class="btn-main" id="prefOk" type="button">이 길로 보기</button>
+      <button class="btn-ask" id="prefX" type="button">닫기</button>
+    </div>
   </div>
 </section>
 
@@ -1025,7 +1067,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-16.22";
+const APP_VER = "2026-12-16.23";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1835,12 +1877,10 @@ async function goPreview(fixed, ri) {
   return ok;
 }
 const AUTO_TRANSIT_M = 800;   // 직선 0.8km ≈ 걷는 길 1km ≈ 어르신 걸음 20분 (사용자 결정 2026-12-12)
-$("pvFromRow").onclick = () => openPicker("from", true);
-$("pvToRow").onclick = () => openPicker("to", true);
 function clearPreview(msg) {
   stopPvArr();
   $("pvTime").textContent = "-"; $("pvArrive").textContent = ""; $("pvDist").textContent = ""; $("pvSteps").innerHTML = "";
-  $("pvHint").hidden = true; $("pvMsg").textContent = msg || ""; $("pvMsg").classList.toggle("busy", /찾는 중/.test(msg || "")); $("pvRetry").hidden = true;
+  $("pvHint").hidden = true; $("pvStair").hidden = true; $("pvWait").hidden = true; $("pvMore").hidden = true; $("walkPref").hidden = true; $("prefModal").hidden = true; $("pvMsg").textContent = msg || ""; $("pvMsg").classList.toggle("busy", /찾는 중/.test(msg || "")); $("pvRetry").hidden = true;
   $("pvChoose").hidden = true; $("pvDetail").hidden = true; $("pvActions").hidden = true;
   $("pvInter").hidden = true; document.querySelector("#preview .tabs-wrap").hidden = false;
   $("startBtn").disabled = true;
@@ -1854,21 +1894,22 @@ function showDetail() { $("pvMsg").textContent = ""; $("pvChoose").hidden = true
 async function loadRoute(ri, direct) {
   const my = ++routeSeq;
   $("tabWalk").classList.toggle("on", planMode === "walk"); $("tabTransit").classList.toggle("on", planMode === "transit");
-  $("walkPref").hidden = planMode !== "walk" || !API_BASE;
-  document.querySelectorAll('[name="wpref"]').forEach(r => { r.checked = r.value === walkPref(); });
   clearPreview(API_BASE ? (planMode === "walk" ? "걷는 길을 찾는 중이에요…" : "대중교통 길을 찾는 중이에요…") : "");
   cur.mode = planMode;
   try {
     if (planMode === "walk") {
       let data;
       if (!API_BASE) { const s = cur.to; data = { steps: s.steps, totalMinutes: s.minutes, totalMeters: s.meters, startBearing: s.startBearing, path: [] }; }
-      else data = await api("/walk", { sx: cur.from.x, sy: cur.from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name, pref: walkPref() });
+      else data = await api("/walk", { sx: cur.from.x, sy: cur.from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name, pref: walkPref(), alt: 1 });
       if (my !== routeSeq) return false;
       if (!data.steps || !data.steps.length) throw new Error("길을 찾지 못했어요.");
       showDetail(); useRoute(data); previewTip();
       tripRouted = true;
       track("route", { mode: "walk", result: "ok", dist_m: data.totalMeters, minutes: data.totalMinutes, extra: { pref: walkPref() } });
-      if (data.totalMinutes > 25) { $("pvHint").textContent = "걷기에는 조금 멀어요. 🚌 대중교통도 눌러 보세요."; $("pvHint").hidden = false; }
+      const hints = [];
+      if (PREF_NAME[data.mode] && data.mode !== walkPref()) hints.push(`${walkPref() === "easy" ? "계단을 피하는 길" : PREF_NAME[walkPref()]}${walkPref() === "wide" ? "의 길" : ""}을 못 찾아서 ${PREF_NAME[data.mode]}로 보여 드려요.`);
+      if (data.totalMinutes > 25) hints.push("걷기에는 조금 멀어요. 🚌 대중교통도 눌러 보세요.");
+      if (hints.length) { $("pvHint").textContent = hints.join(" "); $("pvHint").hidden = false; }
     } else {
       if (!API_BASE) throw new Error("연습 모드에서는 대중교통이 없어요.");
       const data = await api("/transit", { sx: cur.from.x, sy: cur.from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name });
@@ -1893,41 +1934,71 @@ function useRoute(data) {
   Object.assign(cur, { steps: data.steps, i: 0, bearing: data.startBearing ?? null, path, minutes: data.totalMinutes, meters: data.totalMeters });
   $("pvMsg").textContent = "";
   $("pvTime").textContent = minText(data.totalMinutes);
-  const extra = cur.mode === "transit"
-    ? [data.transfers ? `환승 ${data.transfers}회` : "환승 없음", data.fare ? `${data.fare.toLocaleString()}원` : "", `걷기 ${distText(data.walkMeters)}`]
-    : [distText(data.totalMeters), data.mode === "short" ? "가장 짧은 길" : data.mode === "comfort" ? "큰길 위주" : "", data.crossings != null ? (data.crossings ? `길 건너기 ${data.crossings}번` : "길 안 건너요") : ""];
+  const walk = cur.mode !== "transit";
+  const extra = walk ? [distText(data.totalMeters), data.crossings != null ? (data.crossings ? `길 건너기 ${data.crossings}번` : "길 안 건너요") : ""] : [];
   $("pvArrive").textContent = data.totalMinutes ? `도착 ${clock(data.totalMinutes)}` : "";
   $("pvDist").textContent = extra.filter(Boolean).join(" · ");
   $("pvOther").hidden = !(cur.mode === "transit" && cur.routes && cur.routes.length > 1);
+  $("pvDetail").classList.toggle("legs", !walk);
+  foldSteps(walk);
+  if (walk) showWalkPref(data);
   $("pvSteps").innerHTML = "";
-  let firstRide = true;
-  data.steps.forEach((s, n) => {
-    if (cur.mode === "transit" && (s.turn === "arrive" || s.sub)) return;
+  if (!walk) renderLegs(data);
+  else data.steps.forEach((s, n) => {
     const li = document.createElement("li");
     li.innerHTML = `<i></i><div><div></div><small></small></div>`;
-    const ic = li.querySelector("i");
-    if (cur.mode === "transit") { ic.textContent = isRide(s) ? ARROWS[s.turn] : "🚶"; ic.className = s.mode; }
-    else ic.textContent = n + 1;
-    li.querySelector("div div").textContent = (s.legText || s.text) + (isRide(s) ? ` · ${s.stopCount}정거장` : "");
-    const mins = s.legMin || s.minutes;
-    li.querySelector("small").textContent = (s.legMark || s.landmark) + (mins ? ` · 약 ${mins}분` : "") + (s.note && !s.legMark ? ` · ⚠ ${s.note}` : "");
-    if (isRide(s) && firstRide) {   // 첫 번째로 탈 버스·지하철만 실시간 도착 정보를 붙여요
-      firstRide = false;
-      const arr = document.createElement("span"); arr.className = "arr"; arr.hidden = true;
-      li.querySelector("div").appendChild(arr);
-      startPvArr(s, arr);
-    }
+    li.querySelector("i").textContent = n + 1;
+    li.querySelector("div div").textContent = s.text;
+    li.querySelector("small").textContent = s.landmark + (s.minutes ? ` · 약 ${s.minutes}분` : "") + (s.note ? ` · ⚠ ${s.note}` : "");
     $("pvSteps").appendChild(li);
   });
   $("startBtn").disabled = false;
   saveTrip("preview");
   drawPreviewMap();
 }
-function lineChip(l) {
-  const span = document.createElement("span");
-  span.className = "ln " + (l.mode === "subway" ? "subway" : l.lineType === "마을" ? "town" : "bus");
-  span.textContent = l.mode === "subway" ? l.line : `${l.line}번`;
-  return span;
+// 걷는 단계 목록은 접어 두고 [길 자세히 보기]로 펴요(2026-12-16). 접으면 지도가 커져요.
+function foldSteps(on) {
+  $("pvDetail").classList.toggle("fold", on);
+  $("pvMore").hidden = cur.mode === "transit";
+  $("pvMore").textContent = on ? "길 자세히 보기 ▾" : "접기 ▴";
+  $("pvMore").setAttribute("aria-expanded", String(!on));
+}
+$("pvMore").onclick = () => { foldSteps(!$("pvDetail").classList.contains("fold")); $("pvSteps").scrollTop = 0; drawPreviewMap(); };
+// 대중교통을 구간으로: 걷기 → 타기 → 갈아타러 걷기 → 타기 → 걷기. 꺾는 곳마다의 단계(sub)는 그 걷기 구간에 합쳐요.
+function legsOf(r) {
+  const legs = [];
+  r.steps.forEach(s => {
+    if (s.turn === "arrive") return;
+    const stairs = !isRide(s) && /계단/.test(s.note || "") ? (/있을 수/.test(s.note) ? "maybe" : "sure") : "";
+    if (s.sub && legs.length) { const l = legs[legs.length - 1]; if (stairs && l.stairs !== "sure") l.stairs = stairs; return; }
+    legs.push({ s, ride: isRide(s), min: s.legMin || s.minutes || 0, rough: !!s.rough, stairs });
+  });
+  return legs;
+}
+const rideName = s => s.mode === "subway" ? s.line : `${s.lineType === "마을" ? "마을버스" : "버스"} ${s.line}번`;
+const stairText = v => v === "maybe" ? "계단이 있을 수 있어요" : "계단이 있어요";
+function renderLegs(r) {
+  const legs = legsOf(r), first = legs.findIndex(l => l.ride), last = legs.map(l => l.ride).lastIndexOf(true);
+  legs.forEach((l, k) => {
+    const li = document.createElement("li"); if (l.ride) li.className = "ride";
+    li.innerHTML = "<i></i><div><div></div><small></small></div><u></u>";
+    const ic = li.querySelector("i"); ic.textContent = l.ride ? ARROWS[l.s.turn] : "🚶"; ic.className = l.s.mode;
+    li.querySelector("div div").textContent = l.ride ? rideName(l.s) : k > first && k < last ? "갈아타러 걷기" : "걷기";
+    const sm = li.querySelector("small");
+    sm.textContent = l.ride ? [l.s.board, l.s.alight].map(n => stName(l.s, l.s.mode === "subway" ? String(n || "").replace(/\(.*\)$/, "") : n)).join(" → ")
+      : [l.stairs ? "⚠ " + stairText(l.stairs) : "", l.rough ? "정확한 길을 못 불러왔어요. 주변 안내판을 보며 가세요" : ""].filter(Boolean).join(" · ");
+    sm.hidden = !sm.textContent;
+    li.querySelector("u").textContent = l.min ? minText(l.min) : "";
+    if (k === first) {   // 첫 번째로 탈 버스·지하철만 실시간 도착 정보를 붙여요
+      const arr = document.createElement("span"); arr.className = "arr"; arr.hidden = true;
+      li.querySelector("div").appendChild(arr);
+      startPvArr(l.s, arr);
+    }
+    $("pvSteps").appendChild(li);
+  });
+  const wait = (r.totalMinutes || 0) - legs.reduce((n, l) => n + l.min, 0);
+  const known = legs.every(l => l.min);
+  $("pvWait").hidden = !(known && wait >= 2); $("pvWait").textContent = known && wait >= 2 ? `기다리는 시간 약 ${wait}분이 들어 있어요` : "";
 }
 // A안 1단계: 큰 경로 카드. 첫 번째(카카오가 가장 좋다고 준 경로)는 '추천'으로 크게.
 function renderChoose() {
@@ -1935,11 +2006,20 @@ function renderChoose() {
   cur.routes.forEach((r, k) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "rbig" + (k === 0 ? " best" : "");
-    b.innerHTML = `${k === 0 ? '<span class="badge">⭐ 추천</span>' : ""}<div class="t"><span></span><small></small></div><div class="lines"></div><div class="info"></div>${k === 0 ? '<span class="go">이 길로 보기 ›</span>' : ""}`;
+    b.innerHTML = `${k === 0 ? '<span class="badge">⭐ 추천</span>' : ""}<div class="t"><span></span><small></small></div><div class="strip"></div><div class="info"></div>`;
     b.querySelector(".t span").textContent = minText(r.totalMinutes);
     b.querySelector(".t small").textContent = r.totalMinutes ? `도착 ${clock(r.totalMinutes)}` : "";
-    r.lines.slice(0, 4).forEach(l => b.querySelector(".lines").appendChild(lineChip(l)));
-    b.querySelector(".info").textContent = [r.transfers ? `환승 ${r.transfers}회` : "환승 없음", r.fare ? `${r.fare.toLocaleString()}원` : "", `걷기 ${distText(r.walkMeters)}`].filter(Boolean).join(" · ");
+    const strip = b.querySelector(".strip"), legs = legsOf(r);
+    strip.classList.toggle("many", legs.length > 5);
+    legs.forEach((l, n) => {
+      if (n) { const em = document.createElement("em"); em.textContent = "›"; em.setAttribute("aria-hidden", "true"); strip.append(em); }
+      const c = document.createElement("span"), m = document.createElement("b");
+      if (l.ride) c.className = "ride";
+      c.setAttribute("aria-label", `${l.ride ? rideName(l.s) : "걷기"} ${l.min}분`);
+      m.textContent = l.min ? `${l.min}분` : "-";
+      c.append(l.ride ? ARROWS[l.s.turn] : "🚶", m); strip.append(c);
+    });
+    b.querySelector(".info").textContent = [r.transfers ? `갈아타기 ${r.transfers}번` : "갈아타기 없음", r.fare ? `${r.fare.toLocaleString()}원` : ""].filter(Boolean).join(" · ");
     b.onclick = () => pickRoute(k);
     box.appendChild(b);
   });
@@ -2096,9 +2176,6 @@ $("planLeg3").onclick = () => runLeg(3);
 $("planAll").onclick = () => { const p = loadPlan(); if (!p) return; origin = p.fromHere ? HERE : p.from; dest = p.to; renderHome(); goPreview(); };
 $("planClear").onclick = () => { try { localStorage.removeItem("plan"); } catch (e) {} renderPlan(); };
 $("tabWalk").onclick = () => { if (planMode === "walk") return; planMode = "walk"; save("mode", planMode); loadRoute(0); };
-// 걷는 길 고르기: 가장 짧은 길(기본) / 큰길 위주. 고른 것은 휴대폰에 기억해요.
-function walkPref() { return load("walkPref", "short") === "comfort" ? "comfort" : "short"; }
-document.querySelectorAll('[name="wpref"]').forEach(r => r.onchange = () => { if (!r.checked || r.value === walkPref()) return; save("walkPref", r.value); loadRoute(0); });
 $("tabTransit").onclick = () => { if (planMode === "transit") return; planMode = "transit"; save("mode", planMode); loadRoute(0); };
 async function drawPreviewMap() {
   if (!cur.path.length) { $("prevNote").textContent = API_BASE ? "이 길은 지도로 볼 수 없어요." : "연습 모드에서는 지도가 없어요."; $("prevNote").hidden = false; return; }
@@ -2160,6 +2237,72 @@ $("startBtn").onclick = async () => {
   if (my === routeSeq && $("preview").classList.contains("on")) startGuide(false);   // 그사이 뒤로 갔으면 시작 안 해요
 };
 
+/* ===== 길 필터 (2026-12-16 사용자 결정) =====
+   가장 짧은 길(기본) / 계단 피하기 / 큰길 위주. 고른 것은 휴대폰에 기억해서 다음에도 그대로 써요.
+   카카오에는 '계단 회피'가 따로 없어서 '편안한 길'을 쓰고, 계단은 안내 문장의 낱말로만 알아요 → "없음"이라고 약속하지 않아요. */
+const PREF_NAME = { short: "가장 짧은 길", easy: "계단 피하기", wide: "큰길 위주" };
+function walkPref() {
+  const v = load("walkPref", "short");
+  return v === "comfort" ? "wide" : PREF_NAME[v] ? v : "short";   // comfort: v.22까지의 '큰길 위주'
+}
+function setWalkPref(v) { save("walkPref", v); loadRoute(0); }
+let walkOpts = {}, shownPref = "short", prefPick = "short", prefSeq = 0;
+// 걷는 길을 받은 뒤: 필터 버튼과 계단 알림
+function showWalkPref(d) {
+  walkOpts = {}; shownPref = PREF_NAME[d.mode] ? d.mode : walkPref();
+  $("walkPref").hidden = !API_BASE; $("walkPref").textContent = `${PREF_NAME[shownPref]} ▾`;
+  $("pvStair").hidden = !d.stairs;
+  if (PREF_NAME[d.mode]) walkOpts[d.mode] = { mode: d.mode, ok: true, meters: d.totalMeters, minutes: d.totalMinutes, stairs: d.stairs };
+  if (d.mode && d.mode !== walkPref()) walkOpts[walkPref()] = { mode: walkPref(), ok: false };   // 고른 길이 없어서 다른 길을 받았어요
+  if (d.alt) walkOpts[d.alt.mode] = d.alt;
+  if (!d.stairs) return;
+  const away = d.alt && d.alt.ok && !d.alt.stairs ? d.alt : null;
+  $("pvStairT").textContent = stairText(d.stairs);
+  $("pvStairS").textContent = away ? `피해 가는 길은 ${minText(away.minutes)} 걸려요` : "난간을 잡고 천천히 걸으세요";
+  $("pvStairGo").hidden = !away;
+}
+$("pvStairGo").onclick = () => setWalkPref("easy");
+function drawPrefs() {
+  const box = $("prefList"), short = walkOpts.short; box.innerHTML = "";
+  Object.keys(PREF_NAME).forEach(k => {
+    const o = walkOpts[k], b = document.createElement("button"), none = o && !o.ok && !o.retry;
+    b.type = "button"; b.className = "popt" + (k === prefPick ? " on" : ""); b.disabled = !!none; b.dataset.pref = k;
+    b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(k === prefPick));
+    b.innerHTML = '<span class="rd"></span><div><b></b><small></small></div><u></u>';
+    b.querySelector("b").textContent = PREF_NAME[k];
+    const sm = b.querySelector("small");
+    if (!o) sm.textContent = "찾는 중…";
+    else if (none) sm.textContent = "길을 못 찾았어요";
+    else if (!o.ok) sm.textContent = "시간을 못 불러왔어요";
+    else {
+      const same = k !== "short" && short && short.ok && short.meters === o.meters && short.minutes === o.minutes;
+      sm.textContent = same ? "가장 짧은 길과 같아요" : distText(o.meters);
+      const st = o.stairs === "sure" ? "계단 있음" : o.stairs === "maybe" ? "계단 있을 수 있음" : k === "easy" ? "계단 안내 없음" : "";
+      if (st) { const e = document.createElement("span"); e.className = o.stairs ? "bad" : "good"; e.textContent = st; sm.append(" · ", e); }
+      b.querySelector("u").textContent = minText(o.minutes);
+    }
+    b.onclick = () => { prefPick = k; drawPrefs(); };
+    box.append(b);
+  });
+}
+$("walkPref").onclick = async () => {
+  const my = ++prefSeq, opts = walkOpts;
+  prefPick = shownPref;
+  $("prefModal").hidden = false; drawPrefs();
+  const need = Object.keys(PREF_NAME).filter(k => !opts[k] || opts[k].retry);
+  if (!need.length) return;
+  need.forEach(k => delete opts[k]); drawPrefs();
+  let got = [];
+  try { got = (await api("/walk-options", { sx: cur.from.x, sy: cur.from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name, need: need.join(",") })).options || []; } catch (e) {}
+  need.forEach(k => { opts[k] = got.find(o => o.mode === k) || { mode: k, ok: false, retry: true }; });
+  if (my !== prefSeq || opts !== walkOpts) return;   // 그사이 다른 길을 찾았거나 창을 다시 열었어요
+  if (!opts[prefPick].ok && !opts[prefPick].retry) prefPick = shownPref;
+  if (!$("prefModal").hidden) drawPrefs();
+};
+const closePrefs = () => { $("prefModal").hidden = true; };
+$("prefOk").onclick = () => { closePrefs(); if (prefPick !== shownPref) setWalkPref(prefPick); };
+$("prefX").onclick = closePrefs;
+$("prefModal").onclick = e => { if (e.target === $("prefModal")) closePrefs(); };
 /* ===== 4. 안내 중 ===== */
 function startGuide(restored) {
   if (!restored) {
