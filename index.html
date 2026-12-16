@@ -1113,7 +1113,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-16.27";
+const APP_VER = "2026-12-16.28";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1622,6 +1622,16 @@ function runSuggest() {
     if (my < suggShown) return;
     const now = $("pickInput").value.trim();
     if (!now) return;
+    // 결과가 하나도 없으면 잠깐 기다렸다가(치는 중일 수 있어요) 획 하나 차이를 고쳐 다시 찾아요.
+    let fixed = null; const word = plainQuery(q);
+    if (!err && !list.length && now === q && API_BASE && typoFixes(word).length) {
+      suggShown = my; box.innerHTML = ""; box.appendChild(itemEl("⏳", "찾는 중이에요…", "", () => {})); box.hidden = false; $("pickCard").hidden = true;
+      await new Promise(r => setTimeout(r, TYPO_WAIT));
+      if (my !== suggSeq || $("pickInput").value.trim() !== q) return;
+      try { fixed = await typoSearch(word); } catch (e) { err = e; }
+      if (my !== suggSeq || $("pickInput").value.trim() !== q) return;
+      if (fixed) list = fixed.list;
+    }
     if (err && err.retry) {   // 인터넷·서버 문제: "찾는 곳이 없어요"라고 하면 안 돼요
       suggShown = my; $("pickList").innerHTML = "";
       $("pickList").appendChild(itemEl("📶", err.message, "여기를 누르면 다시 찾아요", () => runSuggest()));
@@ -1631,6 +1641,7 @@ function runSuggest() {
     suggShown = my;
     $("pickList").innerHTML = "";
     if (!list.length) { $("pickList").appendChild(itemEl("🔍", "찾는 곳이 없어요", "다른 이름이나 주소로 찾아 주세요", () => {})); if (q !== lastEmptyQ) { lastEmptyQ = q; trackSearch(q, "empty", 0); } }
+    if (fixed) $("pickList").appendChild(nearHead(`'${word}' 대신 '${fixed.word}'${roJosa(fixed.word)} 찾았어요`));
     list.forEach((p, i) => {
       const sub = [distText(p.distance), p.address].filter(Boolean).join(" · ");
       $("pickList").appendChild(itemEl(placePin(i + 1), p.name, sub, () => choosePick(p)));
@@ -1639,7 +1650,7 @@ function runSuggest() {
   }, 120);
 }
 $("pickInput").addEventListener("input", runSuggest);
-window.__parseNear = parseNear; window.__plainQuery = plainQuery;   // 테스트용
+window.__parseNear = parseNear; window.__plainQuery = plainQuery; window.__typoFixes = typoFixes;   // 테스트용
 $("pickInput").addEventListener("keydown", e => { if (e.key === "Enter") { const first = $("pickList").querySelector(".item"); if (first) first.click(); } });
 $("pickBack").onclick = () => { show(pickFromNear ? "nearby" : pickFromPreview ? "preview" : "home"); };
 $("pickHere").onclick = async () => {
@@ -1872,6 +1883,40 @@ $("nearBack").onclick = () => { const p = nearPrev; if (p) openNearby(p); else {
 $("nearPark").onclick = () => openNearby("park");
 $("nearCenter").onclick = () => openNearby("center");
 $("nearShelter").onclick = () => { const s = shelterSeason(); if (s) openNearby(s); else renderNearBtns(); };
+/* ===== 잘못 친 검색어 돕기 (정책서 02 ④-1, 12-16) =====
+   결과가 하나도 없을 때만, 모음의 획 하나 차이(즁→중, 어의도→여의도)를 고쳐 다시 찾아요.
+   자음까지 고치면 엉뚱한 곳이 나와서(법동시 → 명동시락) 하지 않아요. */
+const TYPO_WAIT = 600, TYPO_MAX = 6;
+const VOWELS = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ";
+const VOWEL_FIX = { "ㅑ": "ㅏ", "ㅕ": "ㅓ", "ㅛ": "ㅗ", "ㅠ": "ㅜ", "ㅒ": "ㅐ", "ㅖ": "ㅔ", "ㅞ": "ㅝ", "ㅐ": "ㅔ", "ㅔ": "ㅐ", "ㅏ": "ㅑ", "ㅓ": "ㅕ", "ㅗ": "ㅛ", "ㅜ": "ㅠ" };
+function typoFixes(q) {
+  if (/[ㄱ-ㅣ]/.test(q) || (q.match(/[가-힣]/g) || []).length < 2) return [];   // 아직 덜 친 글자
+  const cs = [...q], out = [];
+  const vowel = c => /[가-힣]/.test(c) ? VOWELS[Math.floor((c.charCodeAt(0) - 0xAC00) % 588 / 28)] : "";
+  const fix = c => { const v = vowel(c), w = VOWEL_FIX[v]; return w ? String.fromCharCode(c.charCodeAt(0) + (VOWELS.indexOf(w) - VOWELS.indexOf(v)) * 28) : c; };
+  const add = list => { const t = list.join(""); if (t !== q && !out.includes(t)) out.push(t); };
+  const one = set => cs.forEach((c, i) => { if (set.includes(vowel(c) || "-")) add(cs.map((x, k) => k === i ? fix(x) : x)); });
+  const rare = c => "ㅑㅕㅛㅠ".includes(vowel(c) || "-") && [9, 10, 12, 13, 14].includes(Math.floor((c.charCodeAt(0) - 0xAC00) / 588));   // ㅅㅆㅈㅉㅊ + ㅑㅕㅛㅠ
+  add(cs.map(c => rare(c) ? fix(c) : c));   // 거의 안 쓰는 모양(쟝·죠·쥬·셩·츈)은 한꺼번에. '역'은 그대로 둬요
+  one("ㅑㅕㅛㅠㅒㅖㅞ"); one("ㅐㅔ"); one("ㅏㅓㅗㅜ");
+  return out.slice(0, TYPO_MAX);
+}
+// 고친 말의 글자가 이름이나 주소에 순서대로 다 있어야 맞는 곳으로 봐요(법동시장 → 법동전통시장).
+function typoMatch(word, p) {
+  const has = (w, t) => { let k = 0; for (const c of String(t || "")) if (c === w[k]) k++; return k === w.length; };
+  const parts = word.split(/\s+/).filter((w, i, a) => a.length === 1 || w.length >= 3);   // 여러 낱말이면 세 글자 넘는 낱말 하나만 맞아도 돼요(오정동 농수산물시장)
+  return parts.some(w => has(w, p.name) || has(w, p.address));
+}
+async function typoSearch(q) {
+  const words = typoFixes(q); let err = null;
+  const got = await Promise.all(words.map(w => searchPlaces(w, 8).catch(e => { err = e; return []; })));
+  const k = got.findIndex((l, i) => l.some(p => typoMatch(words[i], p)));
+  if (k >= 0) return { word: words[k], list: got[k] };
+  if (err && err.retry) throw err;
+  return null;
+}
+// '중곡역'으로 / '종로'로 / '서울'로
+function roJosa(s) { const n = s.charCodeAt(s.length - 1) - 0xAC00, b = n >= 0 && n < 11172 ? n % 28 : 0; return b && b !== 8 ? "으로" : "로"; }
 /* ===== 교통 색 (정책서 00 '교통 색', 12-16) =====
    지하철 = 호선 색, 버스 = 실제 버스처럼 종류별 색. 지도 선·노선 표·갈아타기 표시·정류장 패널이 모두 여기 색을 써요. */
 const SUB_C = { "1호선": "#0052A4", "2호선": "#00A84D", "3호선": "#EF7C1C", "4호선": "#0095CC", "5호선": "#996CAC", "6호선": "#B5651D", "7호선": "#6B7A00", "8호선": "#E6186C", "9호선": "#A89663",
