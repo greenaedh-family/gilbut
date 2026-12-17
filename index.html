@@ -492,7 +492,7 @@
   .bigarrow { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 120px; color: var(--sub); }
   .gbar { display: flex; align-items: center; gap: 10px; background: var(--surface); padding: 12px 14px; border-top: 1px solid var(--line); }
   .gbar .rem { flex: 1; font-size: 17px; color: var(--sub); line-height: 1.3; }
-  .gbar .rem b { display: block; color: var(--ink); font-size: 21px; }
+  .gbar .rem b { display: block; color: var(--ink); font-size: 24px; line-height: 1.25; word-break: keep-all; }
   .stepbtn { width: 50px; height: 50px; border-radius: 12px; background: var(--bg); font-size: 20px; font-weight: 800; color: var(--sub); }
   .endbtn { height: 50px; padding: 0 16px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-size: 18px; font-weight: 800; }
   .modal .dir { width: 168px; height: 168px; margin: 14px auto 10px; border-radius: 50%; background: var(--banner); color: var(--on-color); display: flex; align-items: center; justify-content: center; font-size: 104px; font-weight: 900; line-height: 1; transition: transform .25s ease-out, background .2s; }
@@ -536,6 +536,7 @@
   /* 땅속: [열차를 탔어요] / [내렸어요] */
   .ride-ask { flex: none; padding: 6px 16px 10px; background: var(--surface); position: relative; z-index: 5; }
   .ride-ask[hidden] { display: none; }
+  .ride-ask .btn-ask { margin: 0; min-height: 62px; }
   #guide.asking .st-note { display: none; }   /* 버튼이 화면 밖으로 안 밀리게 */
   #guide.asking .guide-map { min-height: 110px; }
   @media (max-height: 640px) {
@@ -930,8 +931,8 @@
   <div class="ride-ask" id="rideAsk" hidden><button class="btn-main" id="rideAskBtn" type="button">🚇 열차를 탔어요</button></div>
   <div class="gbar safe-bot">
     <div class="rem"><b id="remMain">-</b><span id="remSub"></span></div>
-    <button class="stepbtn" id="prevStep" type="button" aria-label="이전 단계">◀</button>
-    <button class="stepbtn" id="nextStep" type="button" aria-label="다음 단계">▶</button>
+    <button class="stepbtn" id="prevStep" hidden type="button" aria-label="이전 단계">◀</button>
+    <button class="stepbtn" id="nextStep" hidden type="button" aria-label="다음 단계">▶</button>
     <button class="endbtn" id="endBtn" type="button">종료</button>
   </div>
 
@@ -1045,7 +1046,7 @@ let kakaoReady = null;
 const maps = {};                   // pickMap, prevMap, guideMap
 let prevObjs = [], guideObjs = [], meOv = null, meEl = null, stepOv = null, follow = true, routeDrawnFor = null;
 let wasOff = false, lastAdvance = 0, modalOpen = false;
-let badSince = 0, wasRed = false, lastWarnLog = 0, needFix = false, manualAt = 0;   // 빨간 경고 늦추기·기록, 다른 앱에서 돌아옴, 손으로 단계 넘김
+let badSince = 0, wasRed = false, lastWarnLog = 0, needFix = false, manualAt = 0;   // 빨간 경고 늦추기·기록, 다른 앱에서 돌아옴, [되돌리기] 누름
 const WARN_MS = 3000, BROWSE_MS = 7000;   // 3초 넘게 틀려야 빨강, 지도 만진 뒤 7초면 내 위치로 (사용자 결정 2026-12-12)
 let planMode = "walk", routeSeq = 0;   // 미리보기 탭: walk(도보) | transit(대중교통)
 
@@ -1129,7 +1130,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-17.29";
+const APP_VER = "2026-12-17.30";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -2584,12 +2585,13 @@ async function refreshArrival(again) {
   if (!gArr) { gArr = arrUI(el, true); gArr.r.onclick = () => startArrival(); }
   const s = cur.steps[cur.i], n = cur.steps[cur.i + 1];
   const t = isRide(s) ? s : isRide(n) ? n : null;
-  const riding = t === s && (rideOf(s).on || lastPos && !(posAcc > VERY_BLUR_M) && geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) > 150);
-  if (!t || riding || !$("guide").classList.contains("on")) { el.hidden = true; return; }
+  const riding = () => t === s && (rideOf(s).on || rideOf(s).along > 80 || lastPos && !(posAcc > VERY_BLUR_M) && geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) > 150);
+  if (!t || riding() || !$("guide").classList.contains("on")) { el.hidden = true; return; }
   if (gArrFor !== t) { gArrFor = t; gArrAt = 0; el.hidden = true; }
   ringLoad(gArr.r);
   const k = cur.i, txt = await getArrival(t);
   if (k !== cur.i || !arrTimer) return;
+  if (riding()) { el.hidden = true; return; }   // 물어보는 사이에 차가 떠났어요
   if (!txt) {
     if (Date.now() - gArrAt > ARR_KEEP) el.hidden = true; else ringRun(gArr.r);
     if (again !== true) { clearTimeout(arrAgain); arrAgain = setTimeout(refreshArrival, ARR_RETRY, true); }
@@ -2608,6 +2610,8 @@ function goStep(n) {
   cur.i = n; lastAdvance = Date.now(); drawStep(); saveTrip("guide");
   if (soundOn()) speak();
 }
+// ◀ ▶는 위치가 없는 연습 모드(#demo)에서만 보여요. 진짜 안내에서는 없앴어요(12-17 사용자 결정)
+$("prevStep").hidden = $("nextStep").hidden = !!API_BASE;
 $("prevStep").onclick = () => { manualAt = Date.now(); goStep(cur.i - 1); };
 $("nextStep").onclick = () => { manualAt = Date.now(); goStep(cur.i + 1); };
 $("endBtn").onclick = () => endTrip();
@@ -3396,8 +3400,9 @@ const LOST_MS = 20000, ENTER_M = 150, BLUR_M = 40, VERY_BLUR_M = 100;
 let sure = null;          // 마지막으로 믿을 만했던 자리 { lat, lng }
 let sureAt = 0, backAt = 0, fixMs = 0, watchMs = 0, triedAt = 0, posDenied = false;
 let rideOn = null;        // 탄 열차 { i: 단계, at: 잰 때, along: 그때까지 온 거리 }. 새로고침해도 이어서 재요
-let askKind = "";
-function resetUnder() { sure = null; sureAt = 0; backAt = Date.now(); }
+let askKind = "", undo = null;   // undo: [되돌리기]로 돌아갈 곳 { from, to, at, on, along, fixAt, sure, sureAt }
+const UNDO_MS = 10000, UNDO_GUARD_MS = 1000, BUS_LOST_MS = 60000;
+function resetUnder() { undo = null; sure = null; sureAt = 0; backAt = Date.now(); }
 function noteFix() {
   fixMs = Date.now();
   if (posAcc == null || posAcc <= VERY_BLUR_M) { sure = { lat: lastPos.lat, lng: lastPos.lng, real: true }; sureAt = fixMs; }
@@ -3441,12 +3446,20 @@ function lostLong() {   // 20초 넘게 흐리거나, 다시 불러도(5초) 안
   const now = Date.now();
   return now - Math.max(sureAt, guideAt || 0, backAt) > LOST_MS && (fixMs > sureAt || triedAt > fixMs && now - triedAt > 5000);
 }
+// 버스: 내릴 곳이 다음 정류장이거나, 탄 뒤 60초 넘게 위치를 노선에 못 맞추면 [내렸어요]
+function busAsk(s) {
+  const r = rideOf(s), lost = Date.now() - r.fixAt > BUS_LOST_MS;
+  const left = r.along > 80 || (lost && lastPos && !(posAcc > VERY_BLUR_M) && geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) > 150);   // 정류장을 떠났어요
+  return left && (lost || stopsLeft(r) <= 1) ? "off" : "";
+}
 function askRide() {
   const s = guiding && cur.steps[cur.i], box = $("rideAsk");
   let k = "";
   if (API_BASE && s && $("guide").classList.contains("on")) {
-    if (isRide(s)) {
-      if (s.mode === "subway") {
+    if (undo && undo.to === cur.i && Date.now() - undo.at < UNDO_MS) k = "undo";
+    else if (isRide(s)) {
+      if (s.mode === "bus") k = busAsk(s);
+      else {
         const r = rideOf(s), g = subGuess(s, r);
         k = !r.on ? (g && g.min <= 0 ? "off" : "on") : (g ? g.min <= SUB_EST_MIN : stopsLeft(r) === 0) ? "off" : "";
       }
@@ -3460,22 +3473,35 @@ function askRide() {
   }
   if (k === askKind && box.hidden === !k) return;
   askKind = k; box.hidden = !k; $("guide").classList.toggle("asking", !!k);
-  if (k) $("rideAskBtn").textContent = k === "on" ? "🚇 열차를 탔어요" : "🚶 내렸어요";
+  if (k) { $("rideAskBtn").textContent = { on: "🚇 열차를 탔어요", off: "🚶 내렸어요", undo: "↩ 되돌리기" }[k]; $("rideAskBtn").className = k === "undo" ? "btn-ask" : "btn-main"; }
   setTimeout(relayoutGuide, 0);
 }
+function keepUndo(from, was) {   // 누른 뒤 10초 동안 되돌릴 수 있게
+  undo = { ...was, from, to: cur.i, at: Date.now() }; askRide(); setTimeout(askRide, UNDO_MS + 50);
+}
+function goBack() {
+  const u = undo; if (!u || Date.now() - u.at < UNDO_GUARD_MS) return;   // 두 번 빨리 누른 것은 무시
+  undo = null; manualAt = Date.now(); hideNotice();
+  goStep(u.from);   // 여기서 rideOn이 지워져요
+  const s = cur.steps[cur.i]; sure = u.sure; sureAt = u.sureAt;
+  if (isRide(s)) { const r = rideOf(s); r.along = u.along; r.fixAt = u.fixAt; if (u.on) keepRideOn(r); rideByTime(); paintStops(); }
+  drawMe(); askRide();
+}
 $("rideAskBtn").onclick = () => {
+  if (askKind === "undo") { goBack(); return; }
+  const from = cur.i, r0 = isRide(cur.steps[from]) ? rideOf(cur.steps[from]) : {}, was = { on: !!r0.on, along: r0.along, fixAt: r0.fixAt, sure, sureAt };
   if (askKind === "on") {
     if (!isRide(cur.steps[cur.i])) { const j = nextSubway(); if (j < 0) return; goStep(j); }
     const r = rideOf(cur.steps[cur.i]);
     hideNotice(); [0, 1, 2, "t"].forEach(k => noticeDone.delete(`alight${cur.i}-${k}`));   // 기다리는 동안 짐작으로 나온 알림은 없던 일로
     r.along = 0; r.fixAt = Date.now(); keepRideOn(r);
     toast("내릴 때가 되면 알려 드릴게요.");
-    rideByTime(); paintStops(); drawMe(); askRide();
+    rideByTime(); paintStops(); drawMe(); keepUndo(from, was);
   } else if (askKind === "off") {
     const s = cur.steps[cur.i], n = cur.steps[cur.i + 1], e = (s.path || [])[(s.path || []).length - 1];
     if (e) { sure = { lng: Number(e[0]), lat: Number(e[1]) }; sureAt = Date.now(); }
     hideNotice();
-    if (!n || (n.turn === "arrive" && !(n.meters >= 10))) arrive(); else { goStep(cur.i + 1); drawMe(); }
+    if (!n || (n.turn === "arrive" && !(n.meters >= 10))) arrive(); else { goStep(cur.i + 1); drawMe(); keepUndo(from, was); }
   }
 };
 function underTick() {
@@ -3713,7 +3739,7 @@ restoreTrip();
 if (SIM) window.__sim = {
   api: API_BASE, cur: () => cur, here: () => hereText, mode: () => planMode,
   go: d => { dest = { ...d, src: "search" }; renderHome(); return goPreview(); },
-  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime, paintStops, under: underTick, me: mePos,
+  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime, paintStops, under: underTick, me: mePos, arr: refreshArrival,
 };
 }
 </script>
