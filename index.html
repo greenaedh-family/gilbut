@@ -533,6 +533,18 @@
   @keyframes stBounce { 0%, 60%, 100% { transform: none; } 20% { transform: translateY(-9px); } 40% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
   .st-note { font-size: 16px; color: var(--sub); line-height: 1.35; word-break: keep-all; }
   .guide-map ~ .stops + .gbar { position: relative; z-index: 5; }
+  /* 땅속: [열차를 탔어요] / [내렸어요] */
+  .ride-ask { flex: none; padding: 6px 16px 10px; background: var(--surface); position: relative; z-index: 5; }
+  .ride-ask[hidden] { display: none; }
+  #guide.asking .st-note { display: none; }   /* 버튼이 화면 밖으로 안 밀리게 */
+  #guide.asking .guide-map { min-height: 110px; }
+  @media (max-height: 640px) {
+    #guide.riding .banner, #guide.asking .banner { padding: 10px 14px; }
+    #guide.riding .compass, #guide.asking .compass { width: 68px; height: 68px; font-size: 42px; }
+    #guide.riding .bn-dist, #guide.asking .bn-dist { font-size: 34px; }
+    #guide.riding .bn-act, #guide.asking .bn-act { font-size: 20px; }
+    #guide .guide-map { min-height: 100px; }
+  }
   #guide.riding .bn-mark { display: none; }
   #guide.riding #compassBtn { display: none; }
   /* 펼쳤을 때: 목록이 넓게 보이도록 위 칸을 줄여요 */
@@ -624,7 +636,10 @@
   .me { position: relative; width: 48px; height: 48px; }   /* 12-15: 34 → 48px(현장 테스트 3차 5번) */
   .me i { position: absolute; inset: 9px; border-radius: 50%; background: var(--me); border: 5px solid var(--on-color); box-shadow: 0 0 0 6px var(--me-halo); }
   .me b { position: absolute; left: 50%; top: -19px; margin-left: -14px; border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 24px solid var(--me); }
-  .me.nohead b { display: none; }
+  .me.nohead b, .me.guess b { display: none; }
+  .me em { display: none; position: absolute; left: 50%; top: -22px; transform: translateX(-50%); padding: 2px 8px; border-radius: 10px; background: var(--surface); color: var(--ink); font-style: normal; font-size: 16px; font-weight: 800; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  .me.guess em { display: block; }
+  .me.guess i { opacity: .55; }   /* 시간으로 짐작한 자리는 연하게 */
 /* ===== 입체감(시안 E2) =====
    카드는 테두리 대신 그림자 두 겹 + 유리 느낌, 주 버튼은 보라 그러데이션.
    색 값은 tokens.css, 여기는 '모양'만 정해요. 이 파일을 빼면 평평한 디자인으로 돌아가요. */
@@ -912,6 +927,7 @@
     <ol class="st-list" id="stList" hidden></ol>
     <div class="st-note" id="stNote"></div>
   </div>
+  <div class="ride-ask" id="rideAsk" hidden><button class="btn-main" id="rideAskBtn" type="button">🚇 열차를 탔어요</button></div>
   <div class="gbar safe-bot">
     <div class="rem"><b id="remMain">-</b><span id="remSub"></span></div>
     <button class="stepbtn" id="prevStep" type="button" aria-label="이전 단계">◀</button>
@@ -1113,7 +1129,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-16.28";
+const APP_VER = "2026-12-17.29";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -2457,6 +2473,8 @@ function startGuide(restored) {
       gap_min: found ? Math.max(0, Math.round((now - found) / 60000)) : null, gap_day: found ? Math.max(0, dayN(now) - dayN(found)) : null });
     guiding = true; guideAt = now;
   }
+  if (!restored) rideOn = null;
+  resetUnder();
   if (restored) { guiding = true; guideAt = Date.now(); backFromAway(); } else clearAway();
   follow = true; wasOff = false; lastAdvance = Date.now();
   resetNotices(); arriveSeen = false;   // 가운데 알림은 안내마다 새로
@@ -2491,7 +2509,7 @@ function drawStep() {
   $("prevStep").style.opacity = cur.i === 0 ? .35 : 1;
   drawRemain(null);
   drawStepOnMap();
-  liveGuide();
+  liveGuide(); askRide();
 }
 // 남은 시간: 단계마다 카카오가 준 시간(대중교통)을 쓰고, 없으면 거리 ÷ 걷는 속도로 계산해요.
 function drawRemain(dNow) {
@@ -2566,7 +2584,7 @@ async function refreshArrival(again) {
   if (!gArr) { gArr = arrUI(el, true); gArr.r.onclick = () => startArrival(); }
   const s = cur.steps[cur.i], n = cur.steps[cur.i + 1];
   const t = isRide(s) ? s : isRide(n) ? n : null;
-  const riding = t === s && lastPos && geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) > 150;
+  const riding = t === s && (rideOf(s).on || lastPos && !(posAcc > VERY_BLUR_M) && geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) > 150);
   if (!t || riding || !$("guide").classList.contains("on")) { el.hidden = true; return; }
   if (gArrFor !== t) { gArrFor = t; gArrAt = 0; el.hidden = true; }
   ringLoad(gArr.r);
@@ -2586,6 +2604,7 @@ function stopArrival() { clearInterval(arrTimer); clearTimeout(arrAgain); arrTim
 function goStep(n) {
   if (n < 0) return;
   if (n >= cur.steps.length) { arrive(); return; }
+  if (rideOn && n <= rideOn.i) rideOn = null;   // 되돌아가면 '탔어요'도 처음부터
   cur.i = n; lastAdvance = Date.now(); drawStep(); saveTrip("guide");
   if (soundOn()) speak();
 }
@@ -2621,25 +2640,27 @@ function drawStepOnMap() {
   if (tag) stepOv = new kakao.maps.CustomOverlay({ map: m, position: LL(t[0], t[1]), content: tagEl(tag, "step"), yAnchor: 1, zIndex: 3 });
   if (!follow) {
     const b = new kakao.maps.LatLngBounds(); b.extend(LL(t[0], t[1]));
-    if (lastPos) b.extend(LL(lastPos.lng, lastPos.lat));
+    const me = mePos(); if (me) b.extend(LL(me.lng, me.lat));
     m.setBounds(b, 60, 40, 60, 40); if (m.getLevel() < 2) m.setLevel(2);
   }
 }
 function drawMe() {
-  const m = maps.guideMap;
-  if (!m || !lastPos) return;
-  const pos = LL(lastPos.lng, lastPos.lat);
+  const m = maps.guideMap, me = mePos();
+  if (!m || !me) return;
+  const pos = LL(me.lng, me.lat);
   if (!meOv) {
-    meEl = document.createElement("div"); meEl.className = "me nohead"; meEl.innerHTML = "<b></b><i></i>";
+    meEl = document.createElement("div"); meEl.className = "me nohead"; meEl.innerHTML = "<b></b><i></i><em>짐작</em>";
     meOv = new kakao.maps.CustomOverlay({ map: m, position: pos, content: meEl, zIndex: 5 });
   } else { meOv.setPosition(pos); meOv.setMap(m); }
+  meEl.classList.toggle("guess", !!me.guess);
   if (follow) m.panTo(pos);
   drawHeading();
 }
 function drawHeading() {
   if (!meEl) return;
   meEl.classList.toggle("nohead", heading == null);
-  if (heading != null) meEl.style.transform = `rotate(${heading}deg)`;
+  if (meEl.classList.contains("guess")) meEl.style.transform = `rotate(${-rotDeg}deg)`;   // '짐작' 글자는 늘 똑바로
+  else if (heading != null) meEl.style.transform = `rotate(${heading}deg)`;
 }
 /* 지도 돌리기: 카카오·네이버 지도 앱처럼 [N] 버튼을 누르면 내가 보는 방향이 위로 오게 지도를 돌려요. 한 번 더 누르면 북쪽이 위로.
    카카오 지도(웹)에는 돌리기 기능이 없어서 지도 칸을 화면에서 통째로 돌려요. 돌린 동안은 손으로 끌기를 막고 내 위치를 따라가요. */
@@ -2648,7 +2669,7 @@ function sizeRotBox() {
   if (!rotOn) { box.style.width = box.style.height = ""; }
   else { const d = Math.ceil(Math.hypot(wrap.clientWidth, wrap.clientHeight)); box.style.width = box.style.height = d + "px"; }
   const m = maps.guideMap;
-  if (m) { const c = m.getCenter(); m.relayout(); m.setCenter(follow && lastPos ? LL(lastPos.lng, lastPos.lat) : c); }   // 지도를 보는 중이면 그 자리 그대로
+  if (m) { const c = m.getCenter(); m.relayout(); const me = mePos(); m.setCenter(follow && me ? LL(me.lng, me.lat) : c); }   // 지도를 보는 중이면 그 자리 그대로
 }
 function applyRot() {
   const wrap = $("guideMap").parentElement;
@@ -2692,7 +2713,8 @@ function backToMe() {
   if (!rotOn && load("rotMap", true) && compassOn) setMapRot(true, true);
   const m = maps.guideMap;
   if (m && m.getLevel() > 2) m.setLevel(2);   // 멀리 보고 있었으면 안내 시작 때 크기로
-  if (lastPos && m) m.panTo(LL(lastPos.lng, lastPos.lat)); else toast("내 위치를 찾는 중이에요.");
+  const me = mePos();
+  if (me && m) m.panTo(LL(me.lng, me.lat)); else toast("내 위치를 찾는 중이에요.");
 }
 $("meBtn").onclick = backToMe;
 $("banner").addEventListener("click", e => { if ($("guide").classList.contains("browse") && !e.target.closest("button")) backToMe(); });
@@ -2729,11 +2751,12 @@ gWrap.addEventListener("pointerup", gUp, true); gWrap.addEventListener("pointerc
 function onFix(p) {
   if (watchId == null) return;   // 안내가 끝난 뒤 늦게 온 위치
   lastPos = { lat: p.coords.latitude, lng: p.coords.longitude }; posAcc = p.coords.accuracy; needFix = false;
-  drawMe(); liveGuide(); askArrived();
+  noteFix(); drawMe(); liveGuide(); askRide(); askArrived();
 }
 function startTracking() {
   if (watchId != null || !navigator.geolocation) return;
-  watchId = navigator.geolocation.watchPosition(onFix, () => {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+  watchMs = Date.now(); posDenied = false;
+  watchId = navigator.geolocation.watchPosition(onFix, e => { if (e && e.code === 1) posDenied = true; }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
 }
 function stopTracking() { if (watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(watchId); watchId = null; stopArrival(); keepAwake(false); }
 /* 안내 중에는 화면이 꺼지지 않게 해요(지원하는 휴대폰만). 안 되면 출발 창에 '자동 잠금을 길게' 안내를 보여 줘요. */
@@ -2876,6 +2899,7 @@ function bendAhead(along, until) {
 // 다른 앱에 갔다 오면 예전 위치·방향으로 판단하지 않게, 새 위치가 올 때까지 기다려요(8초 넘으면 그냥 써요).
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || !guiding) return;
+  backAt = Date.now(); rewatch();
   needFix = true; badSince = 0; liveGuide();
   clearTimeout(needFix.t); needFix.t = setTimeout(() => { needFix = false; liveGuide(); askArrived(); }, 8000);
 });
@@ -2927,16 +2951,23 @@ function liveGuide() {
   if (isRide(s)) { rideGuide(s); return; }   // 버스·지하철 타는 중(44-guide-ride.js)
   // 길 위에 있으면: 남은 거리는 길을 따라 잰 거리, 화살표는 길을 따라 25m 앞(굽은 길에서도 맞게 가면 초록)
   const onPath = w && w.side <= 35, aim = onPath ? pointAt(Math.min(w.along + 25, w.next)) : t;
+  const blur = posAcc != null && posAcc > BLUR_M, veryBlur = blur && posAcc > VERY_BLUR_M;   // 위치가 흐릴 때(땅속·건물 사이)는 맞다·틀리다를 말하지 않아요
   const dWay = onPath ? Math.max(0, w.next - w.along) : d;
   const bt = bannerText(s, onPath ? w.along - (pathIndex().stepAt[cur.i] ?? 0) : null, dWay);
   // 큰 글이 말하는 바로 그 모퉁이면 '돌아요', 길이 휜 것뿐이면 '굽어요'(큰 글은 왼쪽인데 작은 글은 오른쪽으로 돌라고 해서 헷갈렸어요. 현장 테스트 5차)
   const turnHere = onPath && cur.i > 0 && w.along - (pathIndex().stepAt[cur.i] ?? 0) < TURNED_M ? turnOf(s) : "";
   const put = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
-  if (bt) { put("bnDist", bt.dist); put("bnAct", bt.act); put("bnMark", bt.mark); }
+  if (veryBlur) { /* 남은 거리도 못 믿어서 그대로 둬요 */ }
+  else if (bt) { put("bnDist", bt.dist); put("bnAct", bt.act); put("bnMark", bt.mark); }
   else put("bnDist", distText(dWay));
-  drawRemain(dWay);
+  if (!veryBlur) drawRemain(dWay);
   const end = cur.path[cur.path.length - 1];
-  arriveNotice(onPath ? Math.max(0, pathIndex().total - w.along) : end ? geoDist(lastPos.lng, lastPos.lat, Number(end[0]), Number(end[1])) : null);
+  if (!veryBlur) arriveNotice(onPath ? Math.max(0, pathIndex().total - w.along) : end ? geoDist(lastPos.lng, lastPos.lat, Number(end[0]), Number(end[1])) : null);
+  if (blur) {
+    badSince = 0; wasOff = wasRed = false;
+    c.textContent = (bt && bt.icon) || ARROWS[s.turn] || "↑"; clearRot(c); bn.className = "banner";
+    live.textContent = "📍 위치가 흐려요. 안내판을 함께 봐 주세요"; return;
+  }
   const side = w ? w.side : (cur.path.length > 1 ? distToPath(lastPos.lng, lastPos.lat) : 0);
   const off = posAcc != null && posAcc <= 40 && cur.path.length > 1 && side > 35;
   const rel = heading == null ? null : (geoBearing(lastPos.lng, lastPos.lat, Number(aim[0]), Number(aim[1])) - heading + 360) % 360;
@@ -3154,11 +3185,13 @@ function rideOf(s) {
   }
   const len = cum[cum.length - 1];
   stops.push(len);
-  return ride = { s, cum, len, along: 0, fixAt: Date.now(), stops: stops.length === n + 1 ? stops : Array.from({ length: n + 1 }, (_, k) => len * k / n) };
+  ride = { s, cum, len, along: 0, fixAt: Date.now(), stops: stops.length === n + 1 ? stops : Array.from({ length: n + 1 }, (_, k) => len * k / n) };
+  if (rideOn && cur.steps[rideOn.i] === s) Object.assign(ride, { on: true, along: rideOn.along, fixAt: rideOn.at });
+  return ride;
 }
 // 위치를 노선 선에 비춰서 얼마나 왔는지 구해요. 노선에서 너무 멀면 null.
 function rideFix(r) {
-  const P = r.s.path || [], far = r.s.mode === "subway" ? 300 : RIDE_FAR_M;
+  const P = r.s.path || [], s0 = r.s.mode === "subway", far = s0 ? 300 : RIDE_FAR_M;
   if (P.length < 2 || !lastPos || (posAcc != null && posAcc > far)) return null;
   const x = lastPos.lng, y = lastPos.lat, kx = Math.cos(y * Math.PI / 180) * 111320, ky = 110540;
   const find = from => {
@@ -3175,7 +3208,12 @@ function rideFix(r) {
   if (!best || best.side > far) best = find(0);   // 위치가 앞으로 잘못 튀었던 경우: 처음부터 다시 맞춰요
   r.side = best ? best.side : null;   // 노선에서 떨어진 거리(정류장 패널이 써요)
   if (!best || best.side > far) return null;
+  if (s0 && r.on) {   // 탄 뒤 땅속: 탄 역에 남아 있는 위치, 흐린데 짐작보다 한 정거장 넘게 뒤인 위치는 옛 위치로 보고 안 믿어요
+    const g = subGuess(r.s, r), one = r.len / Math.max(1, r.stops.length - 1);
+    if (best.along <= 80 || (g && posAcc > VERY_BLUR_M && best.along < g.along - one)) return null;
+  }
   r.along = best.along; r.fixAt = Date.now();
+  if (s0 && r.on) keepRideOn(r);
   return r.along;
 }
 // 내릴 곳이 몇 번째 뒤인지: 0 = 이번 정류장, 1 = 다음 정류장, 2 = 2정류장 뒤
@@ -3197,7 +3235,8 @@ function rideGuide(s) { rideNow(s); paintStops(); }
 function rideNow(s) {
   const bn = $("banner"), c = $("compass"), live = $("bnLive"), r = rideOf(s);
   bn.className = "banner ride"; c.textContent = ARROWS[s.turn]; clearRot(c);
-  const atBoard = geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) < 80;
+  const inStation = s.mode === "subway" && posAcc > VERY_BLUR_M;   // 역 안: 흐린 위치로 거리를 말하거나 시계를 다시 맞추지 않아요
+  const atBoard = !r.on && !inStation && geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) < 80;
   if (atBoard) {
     $("bnDist").textContent = `${s.stopCount}정거장`; $("bnAct").textContent = s.text;   // 아직 안 탔어요: 무엇을 타는지
     r.along = 0; r.fixAt = Date.now(); drawRemain(s.meters || r.len);
@@ -3206,11 +3245,14 @@ function rideNow(s) {
   }
   const a = rideFix(r);
   if (a == null || a <= 80) {   // 노선에서 멀거나 아직 안 탔어요
+    if (subGuess(s, r)) { if (r.on || posAcc > VERY_BLUR_M) { rideByTime(); return; } }
+    else if (r.on && r.along > 80) return;   // 30초까지는 방금 글 그대로
     const d = geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y));
     drawRemain(s.meters ? s.meters * (1 - r.along / (r.len || 1)) : null);
-    live.textContent = r.along > 80 ? `내릴 곳: ${alightName(s)} · 안내 방송을 들어 주세요` : `타는 곳(${stName(s, s.board)})까지 ${distText(d)}`;
+    live.textContent = r.along > 80 ? `내릴 곳: ${alightName(s)} · 안내 방송을 들어 주세요` : inStation ? `${stName(s, s.board)}에서 ${s.line} 열차를 기다리세요` : `타는 곳(${stName(s, s.board)})까지 ${distText(d)}`;
     return;
   }
+  if (s.mode === "subway" && !r.on) keepRideOn(r);   // 노선을 따라 움직였으면 탄 거예요
   const left = stopsLeft(r);
   $("bnArr").hidden = true;   // 탔으면 도착 정보는 필요 없어요
   $("bnDist").textContent = left === 0 ? `이번 ${stopWord(s)}` : left === 1 ? `다음 ${stopWord(s)}` : `${left}${s.mode === "subway" ? "정거장" : "정류장"} 뒤`;   // 알림 창과 같은 말로
@@ -3222,10 +3264,16 @@ function rideNow(s) {
 // 지하철: 위치가 30초 넘게 끊기면 마지막으로 잡힌 자리부터 시간으로 짐작해요.
 function rideByTime() {
   const s = guiding && cur.steps[cur.i];
-  if (!s || s.mode !== "subway" || !isRide(s) || !s.minutes || modalOpen || !$("guide").classList.contains("on")) return;
-  const r = rideOf(s), gone = (Date.now() - r.fixAt) / 60000;
-  if (gone < 0.5) return;
-  const min = s.minutes * (1 - r.along / (r.len || 1)) - gone;
+  if (!s || !isRide(s) || modalOpen || !$("guide").classList.contains("on")) return;
+  const r = rideOf(s), g = subGuess(s, r);
+  if (!g) return;
+  const min = g.min;
+  if (r.on) {
+    $("bnArr").hidden = true;
+    $("bnDist").textContent = min <= SUB_EST_MIN + 0.2 ? "곧 내려요" : stopsLeft(r, g.along) > 1 ? `${stopsLeft(r, g.along)}정거장 뒤` : `${Math.round(min)}분 뒤`;
+    $("bnAct").textContent = `${alightName(s)}에서 내리기`;
+    drawRemain((s.meters || r.len) * Math.max(0, 1 - g.along / (r.len || 1)));
+  }
   if (min > SUB_EST_MIN + 0.2) { $("bnLive").textContent = `약 ${Math.round(min)}분 뒤 ${alightName(s)}에서 내려요`; return; }
   $("bnLive").textContent = `🔔 곧 내릴 때예요. 안내 방송을 들어 주세요 · ${alightName(s)}`;
   if ([0, 1].some(k => noticeDone.has(`alight${cur.i}-${k}`))) return;
@@ -3243,8 +3291,9 @@ const stopNames = s => Array.isArray(s.stops) && s.stops.length === (s.stopCount
 function stopsState(s) {
   const r = rideOf(s), n = r.stops.length - 1, lost = (Date.now() - r.fixAt) / 1000, far = 80;
   const at = along => ({ k: n - stopsLeft(r, along), on: along - r.stops[n - stopsLeft(r, along) - 1] <= PASS_M });   // k: 지금 다가가는 정류장 번호, on: 바로 앞 정류장에 서 있음
-  if (s.mode === "subway" && lost > 30 && s.minutes) {   // 땅속: 시간으로 짐작. 짐작으로는 '내려요'라고 안 해요
-    const g = at(Math.min(r.len, r.along + r.len * lost / 60 / s.minutes));
+  const t = subGuess(s, r);
+  if (t) {   // 땅속: 시간으로 짐작. 짐작으로는 '내려요'라고 안 해요
+    const g = at(t.along);
     return { st: "guess", ...g, end: g.k === n && n > 1, n };
   }
   if (r.along <= far) return { st: "wait", k: 0, n };
@@ -3315,7 +3364,7 @@ function openStops(on) {
   $("guide").classList.toggle("stops-open", on); $("stList").hidden = !on;
   $("stAll").textContent = on ? "접기 ⌄" : "전체 보기 ⌃"; $("stAll").setAttribute("aria-expanded", String(on));
   if (on) { $("stAll").classList.remove("bounce"); $("tip").hidden = true; paintStops(); track("stops_open", { mode: cur.mode }); }
-  else setTimeout(() => { relayoutGuide(); if (follow && lastPos && maps.guideMap) maps.guideMap.setCenter(LL(lastPos.lng, lastPos.lat)); }, 0);
+  else setTimeout(() => { relayoutGuide(); const me = mePos(); if (follow && me && maps.guideMap) maps.guideMap.setCenter(LL(me.lng, me.lat)); }, 0);
 }
 // 처음 3번 탈 때만 버튼이 튀고, 맨 처음에는 말풍선도 보여 줘요
 function hintStops(s) {
@@ -3337,6 +3386,105 @@ $("stAll").onclick = () => openStops(!stopsOpen);
   head.addEventListener("pointercancel", () => { y0 = null; });
 }
 setInterval(() => { if (guiding) paintStops(); }, 5000);   // 위치가 안 와도 '확인 중'·짐작이 바뀌게
+/* ===== 땅속에서도 이어 가기 (12-16 지하철 현장 테스트, 12-17 사용자와 정함) =====
+   땅속에서는 위치가 끊기거나 1~3km씩 흐려요. 그래서
+   - 역 가까이에서 위치를 잃으면 '지하철 타기' 단계로 넘기고, [열차를 탔어요]를 누른 때부터 시간을 재요.
+   - 시간으로 짐작한 자리를 지도 노선 위에 연하게 보여 줘요("짐작"). 좋은 위치가 오면 그 자리로 고쳐요.
+   - 내릴 때쯤 [내렸어요]로 다음 단계로 가요.
+   - 20초 동안 새 위치가 없으면 위치를 다시 불러요. */
+const LOST_MS = 20000, ENTER_M = 150, BLUR_M = 40, VERY_BLUR_M = 100;
+let sure = null;          // 마지막으로 믿을 만했던 자리 { lat, lng }
+let sureAt = 0, backAt = 0, fixMs = 0, watchMs = 0, triedAt = 0, posDenied = false;
+let rideOn = null;        // 탄 열차 { i: 단계, at: 잰 때, along: 그때까지 온 거리 }. 새로고침해도 이어서 재요
+let askKind = "";
+function resetUnder() { sure = null; sureAt = 0; backAt = Date.now(); }
+function noteFix() {
+  fixMs = Date.now();
+  if (posAcc == null || posAcc <= VERY_BLUR_M) { sure = { lat: lastPos.lat, lng: lastPos.lng, real: true }; sureAt = fixMs; }
+}
+function rewatch() {   // 위치 다시 부르기
+  if (watchId == null || !navigator.geolocation || posDenied) return;
+  if (triedAt <= fixMs) triedAt = Date.now();   // 위치를 잃고 처음 다시 부른 때
+  navigator.geolocation.clearWatch(watchId); watchId = null; startTracking();
+}
+function keepRideOn(r) { r.on = true; rideOn = { i: cur.i, at: r.fixAt, along: r.along }; saveTrip("guide"); }
+// 지하철에서 시간으로 짐작한 자리. 위치가 30초 안에 왔으면 null(짐작 안 함). '탔어요'를 막 눌렀으면 바로 짐작해요.
+function subGuess(s, r) {
+  if (s.mode !== "subway" || !s.minutes) return null;
+  const gone = (Date.now() - r.fixAt) / 60000;
+  if (gone <= 0.5 && !(r.on && r.along <= 80)) return null;
+  return { along: Math.min(r.len, r.along + r.len * gone / s.minutes), min: s.minutes * (1 - r.along / (r.len || 1)) - gone };
+}
+// 지도에 그릴 내 자리: 땅속 짐작 → 지금 위치 → (300m보다 흐리면) 마지막으로 믿을 만했던 자리
+function mePos() {
+  const s = guiding && cur.steps[cur.i];
+  if (s && isRide(s)) {
+    const r = rideOf(s), g = subGuess(s, r), P = s.path || [];
+    if (g && P.length > 1) {
+      let i = 1; while (i < P.length - 1 && r.cum[i] < g.along) i++;
+      const L = r.cum[i] - r.cum[i - 1], k = L ? Math.min(1, (g.along - r.cum[i - 1]) / L) : 0, x0 = Number(P[i - 1][0]), y0 = Number(P[i - 1][1]);
+      return { lng: x0 + (P[i][0] - x0) * k, lat: y0 + (P[i][1] - y0) * k, guess: true };
+    }
+  }
+  return guiding && sure && posAcc > 300 ? sure : lastPos;
+}
+function nextSubway() {   // 걷는 중이고 다음에 탈 것이 지하철이면 그 단계 번호
+  const j = cur.steps.findIndex((s, k) => k >= cur.i && isRide(s));
+  return j > cur.i && cur.steps[j].mode === "subway" ? j : -1;
+}
+function canEnter(j) {   // 역 150m 안까지 왔다가 위치를 잃었으면 역에 들어간 거예요. 지하철끼리 갈아탈 때는 걷기 안내를 남겨 둬요
+  const s = cur.steps[j], before = cur.steps.slice(0, cur.i).filter(isRide).pop();
+  return !modalOpen && !needFix && !(before && before.mode === "subway") && Date.now() - manualAt > 30000
+    && sure && sure.real && geoDist(sure.lng, sure.lat, Number(s.x), Number(s.y)) <= ENTER_M;
+}
+function lostLong() {   // 20초 넘게 흐리거나, 다시 불러도(5초) 안 와요
+  const now = Date.now();
+  return now - Math.max(sureAt, guideAt || 0, backAt) > LOST_MS && (fixMs > sureAt || triedAt > fixMs && now - triedAt > 5000);
+}
+function askRide() {
+  const s = guiding && cur.steps[cur.i], box = $("rideAsk");
+  let k = "";
+  if (API_BASE && s && $("guide").classList.contains("on")) {
+    if (isRide(s)) {
+      if (s.mode === "subway") {
+        const r = rideOf(s), g = subGuess(s, r);
+        k = !r.on ? (g && g.min <= 0 ? "off" : "on") : (g ? g.min <= SUB_EST_MIN : stopsLeft(r) === 0) ? "off" : "";
+      }
+    } else {
+      const j = nextSubway();
+      if (j > 0 && lostLong()) {
+        if (canEnter(j)) { if (navigator.vibrate) navigator.vibrate(150); goStep(j); return; }
+        k = "on";
+      }
+    }
+  }
+  if (k === askKind && box.hidden === !k) return;
+  askKind = k; box.hidden = !k; $("guide").classList.toggle("asking", !!k);
+  if (k) $("rideAskBtn").textContent = k === "on" ? "🚇 열차를 탔어요" : "🚶 내렸어요";
+  setTimeout(relayoutGuide, 0);
+}
+$("rideAskBtn").onclick = () => {
+  if (askKind === "on") {
+    if (!isRide(cur.steps[cur.i])) { const j = nextSubway(); if (j < 0) return; goStep(j); }
+    const r = rideOf(cur.steps[cur.i]);
+    hideNotice(); [0, 1, 2, "t"].forEach(k => noticeDone.delete(`alight${cur.i}-${k}`));   // 기다리는 동안 짐작으로 나온 알림은 없던 일로
+    r.along = 0; r.fixAt = Date.now(); keepRideOn(r);
+    toast("내릴 때가 되면 알려 드릴게요.");
+    rideByTime(); paintStops(); drawMe(); askRide();
+  } else if (askKind === "off") {
+    const s = cur.steps[cur.i], n = cur.steps[cur.i + 1], e = (s.path || [])[(s.path || []).length - 1];
+    if (e) { sure = { lng: Number(e[0]), lat: Number(e[1]) }; sureAt = Date.now(); }
+    hideNotice();
+    if (!n || (n.turn === "arrive" && !(n.meters >= 10))) arrive(); else { goStep(cur.i + 1); drawMe(); }
+  }
+};
+function underTick() {
+  if (!guiding) return;
+  if (watchId != null && !document.hidden && Date.now() - Math.max(fixMs, watchMs) > LOST_MS) rewatch();
+  askRide();
+  const s = cur.steps[cur.i]; if (s && s.mode === "subway" && isRide(s) && subGuess(s, rideOf(s))) drawMe();   // 짐작한 자리가 조금씩 움직이게
+}
+setInterval(underTick, 2000);
 /* ===== 5. 도착 · 종료 ===== */
 function arrive(asked) {   // asked: '도착하셨나요?'에 '네'라고 하신 때
   if (guiding) { track("arrive", { mode: cur.mode, minutes: Math.round((Date.now() - guideAt) / 60000) }); guiding = false; }
@@ -3361,7 +3509,7 @@ $("doneBtn").onclick = endTrip;
    경로 자체는 저장하지 않고(카카오 정책) 출발·도착 좌표, 단계, 화면만 이 탭에 기억해요. */
 function saveTrip(screen) {
   if (!API_BASE) return;
-  try { sessionStorage.setItem("trip", JSON.stringify({ from: cur.from, to: cur.to, i: cur.i, mode: cur.mode, ri: cur.ri, screen, at: Date.now(), trip: tripId })); } catch (e) {}
+  try { sessionStorage.setItem("trip", JSON.stringify({ from: cur.from, to: cur.to, i: cur.i, mode: cur.mode, ri: cur.ri, screen, at: Date.now(), trip: tripId, rideOn })); } catch (e) {}
 }
 function clearTrip() { try { sessionStorage.removeItem("trip"); } catch (e) {} }
 async function restoreTrip() {
@@ -3374,7 +3522,7 @@ async function restoreTrip() {
   planMode = t.mode === "transit" ? "transit" : "walk";
   const ok = await goPreview({ from: t.from, to: t.to }, t.ri || 0);
   if (!ok) { clearTrip(); return; }
-  if (t.screen === "guide") { cur.i = Math.min(Math.max(0, t.i || 0), cur.steps.length - 1); startGuide(true); }
+  if (t.screen === "guide") { cur.i = Math.min(Math.max(0, t.i || 0), cur.steps.length - 1); rideOn = t.rideOn || null; startGuide(true); }
 }
 
 /* ===== 처음 소개 (서비스 이야기, 2026-12-11) =====
@@ -3565,7 +3713,7 @@ restoreTrip();
 if (SIM) window.__sim = {
   api: API_BASE, cur: () => cur, here: () => hereText, mode: () => planMode,
   go: d => { dest = { ...d, src: "search" }; renderHome(); return goPreview(); },
-  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime, paintStops,
+  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime, paintStops, under: underTick, me: mePos,
 };
 }
 </script>
