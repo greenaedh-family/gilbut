@@ -1186,7 +1186,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-23.33";
+const APP_VER = "2026-12-23.34";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -3334,7 +3334,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) markA
 window.addEventListener("pagehide", markAway);
 /* ===== 버스·지하철 타는 중: 내릴 때 알림 (기획안 12-14 4번, 12-15 만듦) =====
    '이번 정류장' = 지금 다가가는 정류장. 내릴 곳이 2정류장 뒤 → 다음 정류장 → 이번 정류장이 될 때 가운데 창으로 한 번씩 알려요.
-   정류장 위치: 카카오 길 선은 정류장마다 같은 점이 두 번 이어져요. 그 수가 정거장 수와 맞으면 그 자리를, 아니면 지하철은 fixStops로 맞추고, 그래도 안 되면 길을 똑같이 나눠 써요.
+   지하철역 위치: 서버가 역 위치 자료로 맞춘 stopAt(0~1)을 먼저 써요. 없으면(버스 등) 카카오 길 선은 정류장마다 같은 점이 두 번 이어져요. 그 수가 정거장 수와 맞으면 그 자리를, 아니면 지하철은 fixStops로 맞추고, 그래도 안 되면 길을 똑같이 나눠 써요.
    지하철은 땅속이라 위치가 끊겨요 → 시간으로 짐작하되 "약 ○분 뒤"까지만 말하고 "내리세요"라고는 안 해요(너무 일찍 내리실까 봐). */
 const PASS_M = 30, RIDE_FAR_M = 150, SUB_EST_MIN = 2;
 // 지하철은 열차가 승강장에 서 있는 동안 '이번 역'이 다음 역으로 바뀌지 않게 역에서 150m 지나야 지난 것으로 봐요(12-17 현장 테스트 2차)
@@ -3379,7 +3379,7 @@ function rideOf(s) {
   }
   const len = cum[cum.length - 1];
   stops.push(len);
-  ride = { s, cum, len, along: 0, fixAt: Date.now(), stops: stops.length === n + 1 ? stops : (s.mode === "subway" && fixStops(stops.slice(1, -1), len, n)) || Array.from({ length: n + 1 }, (_, k) => len * k / n) };
+  ride = { s, cum, len, along: 0, fixAt: Date.now(), stops: Array.isArray(s.stopAt) && s.stopAt.length === n + 1 ? s.stopAt.map(v => v * len) : stops.length === n + 1 ? stops : (s.mode === "subway" && fixStops(stops.slice(1, -1), len, n)) || Array.from({ length: n + 1 }, (_, k) => len * k / n) };
   if (rideOn && cur.steps[rideOn.i] === s) { Object.assign(ride, { on: true, along: rideOn.along, fixAt: rideOn.at }); if (rideOn.no && !train) train = { i: rideOn.i, no: rideOn.no, made: 0 }; }
   return ride;
 }
@@ -4010,7 +4010,7 @@ restoreTrip();
 if (SIM) window.__sim = {
   api: API_BASE, cur: () => cur, here: () => hereText, mode: () => planMode,
   go: d => { dest = { ...d, src: "search" }; renderHome(); return goPreview(); },
-  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime, paintStops, under: underTick, me: mePos, arr: refreshArrival, arrStart: startArrival, addr: setAddr, order: orderPlaces, fixStops, train: trackTrain,
+  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime, paintStops, under: underTick, me: mePos, arr: refreshArrival, arrStart: startArrival, addr: setAddr, order: orderPlaces, fixStops, rideOf, train: trackTrain,
 };
 }
 </script>
