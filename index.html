@@ -81,6 +81,8 @@
   button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .screen { display: none; height: 100%; max-width: 560px; margin: 0 auto; position: relative; background: var(--bg); }
   .screen.on { display: flex; flex-direction: column; }
+  html.android.fit, html.android.fit body { overflow: hidden; }
+  html.android.fit .screen.on { position: fixed; left: 0; right: 0; top: 0; height: var(--vvh, 100%); }
   .safe-top { padding-top: env(safe-area-inset-top); }
   .safe-bot { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
 /* 공통 부품: 버튼·칩·띠·창·목록·진행 표시·말풍선 */
@@ -153,8 +155,8 @@
   .item { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; min-height: 66px; }
   .item + .item { border-top: 1px solid var(--line); }
   .item .ic { width: 40px; height: 40px; border-radius: 50%; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 20px; flex: none; }
-  .item b { display: block; font-size: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .item small { display: block; font-size: 16px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item b { display: block; font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; word-break: keep-all; }
+  .item small { display: block; font-size: 16px; line-height: 1.4; color: var(--sub); overflow-wrap: anywhere; word-break: keep-all; }
   .empty-note { margin: 0 18px; color: var(--hint); font-size: 17px; }
   .pick-map, .map-box { position: absolute; inset: 0; background: var(--map-empty); }
   /* 도착 정보 새로고침 링: 30초 동안 차오르면 자동 새로고침, 누르면 바로 */
@@ -248,8 +250,8 @@
   .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
   .dot.from { background: var(--from); }
   .dot.to { background: var(--to); }
-  .field b { display: block; font-size: 22px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .field small { display: block; font-size: 16px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .field b { display: block; font-size: 22px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; word-break: keep-all; }
+  .field small { display: block; font-size: 16px; line-height: 1.4; color: var(--sub); overflow-wrap: anywhere; word-break: keep-all; }   /* 주소를 자르지 않아요(12-23) */
   .field.empty b { color: var(--hint); font-weight: 600; }
   .swap { width: 66px; border-left: 1px solid var(--line); color: var(--sub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
   .swap-ic { font-size: 24px; line-height: 1; }
@@ -309,6 +311,7 @@
   .sugg { position: absolute; inset: 0 0 auto 0; max-height: 100%; overflow-y: auto; background: var(--surface); z-index: 5; }
   .pick-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 4px; font-size: 17px; font-weight: 800; color: var(--sub, var(--muted2)); }
   .pick-head button { font-size: 16px; color: var(--muted); padding: 8px 0 8px 12px; min-height: 40px; }
+  .sort-note { padding: 8px 16px 2px; font-size: 16px; font-weight: 700; color: var(--sub); }   /* 목록 순서: 가까운 순 / 정확도순 */
   .pick-head + .item { border-top: 1px solid var(--line); }
   .quick { position: absolute; left: 12px; top: 12px; z-index: 3; }
   .pick-card { z-index: 4; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
@@ -547,7 +550,6 @@
     #guide .guide-map { min-height: 100px; }
   }
   #guide.riding .bn-mark { display: none; }
-  #guide.riding #compassBtn { display: none; }
   /* 펼쳤을 때: 목록이 넓게 보이도록 위 칸을 줄여요 */
   #guide.stops-open .bn-live { display: none; }
   #guide.stops-open .banner { padding: 8px 14px; }
@@ -940,10 +942,9 @@
     <div class="bigarrow" id="guideNote" hidden>🧭</div>
     <div class="map-btns">
       <button class="mapbtn" id="soundBtn" type="button">🔇 소리 끔</button>
-      <button class="mapbtn" id="compassBtn" type="button" hidden>🧭 방향 켜기</button>
     </div>
     <button class="mapbtn me-btn" id="meBtn" type="button">◎ 내 위치</button>
-    <button class="mapbtn rot-btn" id="rotBtn" type="button"><span aria-hidden="true">🧭</span><b id="rotTxt">북쪽이 위</b></button>
+    <button class="mapbtn rot-btn" id="rotBtn" type="button"><span aria-hidden="true">🧭</span><b id="rotTxt">나침반 끔</b></button>
   </div>
   <!-- 정류장 패널(버스·지하철 단계에서만) -->
   <div class="stops" id="stopPanel" hidden>
@@ -1087,7 +1088,12 @@ let planMode = "walk", routeSeq = 0;   // 미리보기 탭: walk(도보) | trans
 
 /* ===== 공통 ===== */
 const $ = id => document.getElementById(id);
-function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); window.scrollTo(0, 0); $("tip").hidden = true; netUI(); }
+/* 안드로이드 앱 안 브라우저(카카오톡)는 화면 높이가 보이는 칸보다 조금 길 때가 있어서, 안내 화면이 통째로 밀려 올라갔어요(12-19 현장 영상).
+   안드로이드에서는 안내·미리보기·도착 화면을 보이는 칸에 딱 고정해요(base.css의 .fit). 자판을 쓰는 화면과 긴 첫 화면은 그대로. */
+const FIT = ["guide", "preview", "arrive"], root = document.documentElement;
+function fitView() { const v = window.visualViewport; if (v && v.scale < 1.01) root.style.setProperty("--vvh", v.height + "px"); }
+if (/Android/i.test(navigator.userAgent) && window.visualViewport) { root.classList.add("android"); fitView(); visualViewport.addEventListener("resize", fitView); }
+function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); root.classList.toggle("fit", FIT.includes(id)); if (root.classList.contains("android")) { fitView(); requestAnimationFrame(() => window.scrollTo(0, 0)); } window.scrollTo(0, 0); $("tip").hidden = true; netUI(); }
 // 안내 중에는 알림을 지도 왼쪽 위에 둬요. 위 안내 칸 높이가 바뀌면 같이 움직여요.
 function placeToast() {
   const m = $("guideMap").parentElement.getBoundingClientRect(), onMap = $("guide").classList.contains("on") && m.height > 0;
@@ -1101,6 +1107,21 @@ function toast(t) {
 function load(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function distText(m) { return m == null ? "" : m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`; }
+/* 주소 보여 주기(12-23): 자르지 않고 두 줄까지. 시·도는 짧게, 두 줄이 넘으면 시·도를 빼고, 그래도 넘으면 그대로 세 줄. */
+const SIDO = { 서울특별시: "서울", 부산광역시: "부산", 대구광역시: "대구", 인천광역시: "인천", 광주광역시: "광주", 대전광역시: "대전", 울산광역시: "울산", 세종특별자치시: "세종", 경기도: "경기", 강원특별자치도: "강원", 강원도: "강원", 충청북도: "충북", 충청남도: "충남", 전북특별자치도: "전북", 전라북도: "전북", 전라남도: "전남", 경상북도: "경북", 경상남도: "경남", 제주특별자치도: "제주" };
+const shortAddr = t => (t || "").replace(/(^|[\s·])([가-힣]+[시도])(?=\s)/g, (all, p, w) => SIDO[w] ? p + SIDO[w] : all);
+const SIDO_CUT = new RegExp("(^|· )(?:" + [...new Set(Object.values(SIDO))].join("|") + ") (?=[가-힣]+[시군구] )");
+const lineCount = el => Math.round(el.clientHeight / (parseFloat(getComputedStyle(el).lineHeight) || 24));
+const addrRO = window.ResizeObserver && new ResizeObserver(list => list.forEach(({ target: el }) => {
+  if (!el.clientHeight || el.dataset.w === String(el.clientWidth)) return;   // 안 보이거나 폭이 그대로면 다시 안 재요
+  el.dataset.w = el.clientWidth; el.textContent = el.dataset.full;
+  if (lineCount(el) > 2) el.textContent = el.dataset.full.replace(SIDO_CUT, "$1");
+}));
+function setAddr(el, text) {
+  const t = shortAddr(text); if (el.dataset.full === t) return;
+  el.dataset.full = t; el.textContent = t; delete el.dataset.w;
+  if (addrRO) { addrRO.unobserve(el); addrRO.observe(el); }
+}
 function minText(min) { if (min == null) return "-"; return min < 60 ? `${min}분` : `${Math.floor(min / 60)}시간 ${min % 60}분`; }
 function clock(addMin) { const d = new Date(Date.now() + addMin * 60000); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; }
 // 디자인 이름표(tokens.css) 값 읽기: 지도 선처럼 CSS로 못 칠하는 곳에 써요.
@@ -1165,7 +1186,7 @@ async function api(path, params) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-18.31";
+const APP_VER = "2026-12-23.32";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1377,10 +1398,10 @@ if (API_BASE) $("demoNote").hidden = true; else $("dataNote").hidden = true;
 function placeLabel(p) { return p && p.here ? "현재 위치" : (p ? p.name : ""); }
 function renderHome() {
   $("fromName").textContent = placeLabel(origin) || "어디서 출발하세요?";
-  $("fromSub").textContent = origin && origin.here ? (hereText || (API_BASE ? "위치 찾는 중…" : "연습 모드")) : (origin ? origin.address || "" : "👆 눌러서 찾기");
+  setAddr($("fromSub"), origin && origin.here ? (hereText || (API_BASE ? "위치 찾는 중…" : "연습 모드")) : (origin ? origin.address || "" : "👆 눌러서 찾기"));
   $("fromField").classList.toggle("empty", !origin);
   $("toName").textContent = placeLabel(dest) || "어디로 가세요?";
-  $("toSub").textContent = dest && dest.here ? (hereText || "") : (dest ? dest.address || "" : "👆 눌러서 찾기");
+  setAddr($("toSub"), dest && dest.here ? (hereText || "") : (dest ? dest.address || "" : "👆 눌러서 찾기"));
   $("toField").classList.toggle("empty", !dest);
   $("toField").classList.toggle("nudge", !dest && !!origin);   // 비어 있으면 "여기부터 누르세요" 깜빡임
   const recent = API_BASE ? load("recent", []) : SAMPLE_PLACES;
@@ -1398,7 +1419,7 @@ function itemEl(icon, name, sub, onclick) {
   const ic = b.querySelector(".ic");
   if (icon && icon.nodeType) { ic.classList.add("pinic"); ic.appendChild(icon); } else ic.textContent = icon;
   b.querySelector("b").textContent = name;
-  b.querySelector("small").textContent = sub || "";
+  setAddr(b.querySelector("small"), sub);
   b.onclick = onclick;
   return b;
 }
@@ -1408,7 +1429,7 @@ async function locateHere() {
     const pos = await getPosition();
     showLocBox(false);   // 위치는 찾았어요. 아래 주소만 못 받아도 길 찾기는 돼요
     const a = await api("/address", { x: pos.lng, y: pos.lat });
-    hereText = a.name ? `${a.dong ? a.dong + " · " : ""}${a.name} 근처` : "";
+    hereText = a.address || a.name ? `${shortAddr(a.address || a.name)} 근처` : "";
   } catch (e) {
     // 켜는 방법처럼 긴 안내는 첫 화면 작은 글씨엔 짧게, 전체는 알림으로 보여 줘요.
     if (e.message.startsWith(LOC_OFF)) { hereText = LOC_OFF; showLocBox(true); }
@@ -1615,7 +1636,7 @@ async function nearList(center, label, target, my) {
     if (list.length) break;
   }
   const box = $("pickList"); box.innerHTML = "";
-  box.appendChild(nearHead(`${label} 근처 '${target}'`));
+  box.appendChild(nearHead(`${label} 근처 '${target}'${list.length > 1 ? " · 가까운 순" : ""}`));
   if (!list.length) {
     box.appendChild(itemEl("🔍", `${label} 근처 2km 안에는 '${target}'이(가) 없어요`, "", () => {}));
     { const tq = $("pickInput").value.trim(); if (tq && tq !== lastEmptyQ) { lastEmptyQ = tq; trackSearch(tq, "empty", 0); } }
@@ -1695,6 +1716,9 @@ function runSuggest() {
     $("pickList").innerHTML = "";
     if (!list.length) { $("pickList").appendChild(itemEl("🔍", "찾는 곳이 없어요", "다른 이름이나 주소로 찾아 주세요", () => {})); if (q !== lastEmptyQ) { lastEmptyQ = q; trackSearch(q, "empty", 0); } }
     if (fixed) $("pickList").appendChild(nearHead(`'${word}' 대신 '${fixed.word}'${roJosa(fixed.word)} 찾았어요`));
+    const o = API_BASE ? orderPlaces(fixed ? fixed.word : word, list) : { list };
+    list = o.list;
+    if (API_BASE && list.length > 1) { const h = document.createElement("div"); h.className = "sort-note"; h.textContent = o.near ? "가까운 순" : "정확도순"; $("pickList").appendChild(h); }
     list.forEach((p, i) => {
       const sub = [distText(p.distance), p.address].filter(Boolean).join(" · ");
       $("pickList").appendChild(itemEl(placePin(i + 1), p.name, sub, () => choosePick(p)));
@@ -1970,6 +1994,31 @@ async function typoSearch(q) {
 }
 // '중곡역'으로 / '종로'로 / '서울'로
 function roJosa(s) { const n = s.charCodeAt(s.length - 1) - 0xAC00, b = n >= 0 && n < 11172 ? n % 28 : 0; return b && b !== 8 ? "으로" : "로"; }
+/* 검색 결과 순서(12-23 사용자와 정함): 카카오가 정확도순으로 고른 8곳을
+   - 종류를 찾거나(약국·은행·주민센터) 지점이 여러 곳인 이름(이마트·국민은행)이면 가까운 순으로 다시 놓고 "가까운 순"
+   - 한 곳을 찾으면(역삼역·서울대병원) 그대로 두고 "정확도순"
+   주소 결과는 늘 맨 앞. 내 위치를 몰라 거리가 없으면 정확도순. */
+const KINDS = new Set(("약국 은행 마트 대형마트 슈퍼 슈퍼마켓 편의점 시장 전통시장 재래시장 주민센터 동주민센터 동사무소 행정복지센터 시청 군청 구청 우체국 보건소 경찰서 파출소 지구대 소방서 도서관 "
+  + "병원 의원 내과 외과 정형외과 안과 치과 한의원 이비인후과 피부과 비뇨기과 비뇨의학과 신경과 신경외과 산부인과 소아과 재활의학과 통증의학과 요양병원 동물병원 "
+  + "경로당 노인정 복지관 노인복지관 종합복지관 경로식당 공원 화장실 공중화장실 개방화장실 주차장 공영주차장 주유소 충전소 지하철역 버스정류장 정류장 "
+  + "식당 밥집 국밥 국수 칼국수 냉면 김밥 분식 중국집 고깃집 치킨 빵집 제과점 떡집 카페 커피 반찬가게 정육점 꽃집 세탁소 미용실 이발소 이용원 목욕탕 사우나 찜질방 안경점 노래방 문구점 철물점 서점 신발가게 옷가게 ATM 현금인출기 교회 성당 절").split(" "));
+const ONE_PLACE = /(대학교|대학|병원|공원|역|궁|터미널|공항|박물관|수목원)$/;   // 이렇게 끝나는 이름은 한 곳을 찾는 말로 봐요
+const BRANCH_FAR_M = 1000, BRANCH_N = 3;
+const plainName = t => (t || "").replace(/\s/g, "").toLowerCase();
+// 지점이 여러 곳인 이름인지: 결과 넷 중 셋 넘게 이름에 그 말이 들어 있고, 이름이 똑같은 곳이 딱 하나가 아니고(그러면 그곳을 찾는 거예요),
+// 서로 1km 넘게 떨어진 곳이 3곳 이상이거나 절반 넘게 '○○점'이에요. (개수만 보면 어린이대공원 후문·주차장도 지점처럼 보여요)
+function manyBranches(word, list) {
+  const hit = list.filter(p => plainName(p.name).includes(word));
+  if (word.length < 2 || ONE_PLACE.test(word) || hit.length < BRANCH_N || hit.length < list.length * 0.75 || hit.filter(p => plainName(p.name) === word).length === 1) return false;
+  const far = [];
+  hit.forEach(p => { if (far.every(s => geoDist(Number(s.x), Number(s.y), Number(p.x), Number(p.y)) > BRANCH_FAR_M)) far.push(p); });
+  return far.length >= BRANCH_N || hit.filter(p => /점$/.test(p.name)).length > list.length / 2;
+}
+function orderPlaces(q, list) {
+  const word = plainName(q), addr = list.filter(p => p.category === "주소"), rest = list.filter(p => p.category !== "주소");
+  const near = rest.length > 1 && rest.every(p => p.distance != null) && (KINDS.has(q.replace(/\s/g, "").toUpperCase()) || KINDS.has(word) || manyBranches(word, rest));
+  return { near, list: near ? [...addr, ...rest.sort((a, b) => a.distance - b.distance)] : list };
+}
 /* ===== 교통 색 (정책서 00 '교통 색', 12-16) =====
    지하철 = 호선 색, 버스 = 실제 버스처럼 종류별 색. 지도 선·노선 표·갈아타기 표시·정류장 패널이 모두 여기 색을 써요. */
 const SUB_C = { "1호선": "#0052A4", "2호선": "#00A84D", "3호선": "#EF7C1C", "4호선": "#0095CC", "5호선": "#996CAC", "6호선": "#B5651D", "7호선": "#6B7A00", "8호선": "#E6186C", "9호선": "#A89663",
@@ -2516,15 +2565,14 @@ function startGuide(restored) {
   follow = true; wasOff = false; lastAdvance = Date.now();
   resetNotices(); arriveSeen = false;   // 가운데 알림은 안내마다 새로
   show("guide");
-  // 지도 방향: 처음엔 '보는 방향'이 기본(2026-12-11 사용자 결정), 그다음부터는 지난번에 고른 대로
-  if (API_BASE && load("rotMap", true) !== rotOn) setMapRot(load("rotMap", true), true);
+  // [나침반]은 나침반 켜기 + 지도 맞추기를 합친 버튼이에요(12-23). 처음엔 켬이 기본(12-11), 그다음은 지난번에 고른 대로. 나침반이 아직 안 켜졌으면 '끔'으로 보여 줘요
+  if (API_BASE) { const want = load("rotMap", true) && compassOn; if (want !== rotOn) setMapRot(want, true); }
   drawStep();
   if (API_BASE) startTracking();
   keepAwake(true).then(ok => { $("wakeNote").hidden = ok; });
   stopPvArr();
   if (API_BASE && cur.mode === "transit") startArrival();
   drawGuideMap();
-  $("compassBtn").hidden = compassOn;
   if (!restored) openStartModal(); else if (API_BASE) openResume();
   paintLocOff();
   saveTrip("guide");
@@ -2779,7 +2827,7 @@ async function setMapRot(on, quiet) {
   rotOn = on; if (!quiet) save("rotMap", on);
   $("guideMap").parentElement.classList.toggle("rot", on);
   $("rotBtn").classList.toggle("on", on);
-  $("rotTxt").textContent = on ? "보는 방향" : "북쪽이 위";   // 지금 지도 상태를 보여 줘요(소리 켬/끔 버튼과 같은 방식)
+  $("rotTxt").textContent = on ? "나침반 켬" : "나침반 끔";   // 지금 지도 상태를 보여 줘요(소리 켬/끔 버튼과 같은 방식)
   const m = maps.guideMap;
   if (m) { m.setDraggable(!on); if (m.setZoomable) m.setZoomable(!on); }   // 돌린 동안은 끌기·크기를 길벗이 직접 해요
   if (on) follow = true;
@@ -3178,10 +3226,9 @@ async function startCompass() {
     compassOn = true;
   }
   if (modalOpen && heading == null && cur.bearing != null) $("dirText").textContent = "방향을 찾는 중…";
-  $("compassBtn").hidden = true;
+  if (API_BASE && !rotOn && $("guide").classList.contains("on") && load("rotMap", true)) setMapRot(true, true);   // 나침반이 켜지면 지도도 같이 맞춰요
   setTimeout(() => { if (heading == null && modalOpen) $("dirText").textContent = "이 휴대폰은 나침반이 안 돼요. 첫 안내를 보고 출발하세요"; }, 3000);
 }
-$("compassBtn").onclick = startCompass;
 
 
 /* ===== 가운데 알림 창 (12-14 현장 테스트 1·4번) =====
@@ -3293,7 +3340,18 @@ const PASS_M = 30, RIDE_FAR_M = 150, SUB_EST_MIN = 2;
 // 지하철은 열차가 승강장에 서 있는 동안 '이번 역'이 다음 역으로 바뀌지 않게 역에서 150m 지나야 지난 것으로 봐요(12-17 현장 테스트 2차)
 const SUB_PASS_M = 150, STAY_M = 40;
 const passOf = s => s.mode === "subway" ? SUB_PASS_M : PASS_M;
-let ride = null;   // { s, cum, stops, len, along, fixAt }
+let ride = null;   // { s, cum, stops, len, along, fixAt, floor }
+/* 지하철을 탄 뒤 새 자료(열차·휴대폰)를 받을 때: 지금 보이는 자리보다 뒤면 화면은 그 자리에서 기다리고(floor),
+   3번 연속·40초 넘게 뒤라고 할 때만 뒤로 고쳐요. 역이 왔다 갔다 하지 않게(12-21 현장 테스트 3차). */
+const BACK_N = 3, BACK_MS = 40000;
+const shownAlong = r => { const g = r.on && subGuess(r.s, r); return g ? g.along : Math.max(r.along, r.floor || 0); };
+function setAlong(r, along, at) {
+  const now = Date.now(), was = shownAlong(r), est = Math.min(r.len, along + (r.s.minutes ? r.len * (now - at) / 60000 / r.s.minutes : 0));
+  r.along = along; r.fixAt = at;
+  if (est >= was - 1) { r.floor = 0; r.back = null; return; }
+  r.back = r.back || { n: 0, at: now }; r.back.n++;
+  if (r.back.n >= BACK_N && now - r.back.at >= BACK_MS) { r.floor = 0; r.back = null; } else r.floor = was;
+}
 function rideOf(s) {
   if (ride && ride.s === s) return ride;
   const P = s.path || [], cum = [0], stops = [0], n = Math.max(1, s.stopCount || 1);
@@ -3304,7 +3362,7 @@ function rideOf(s) {
   const len = cum[cum.length - 1];
   stops.push(len);
   ride = { s, cum, len, along: 0, fixAt: Date.now(), stops: stops.length === n + 1 ? stops : Array.from({ length: n + 1 }, (_, k) => len * k / n) };
-  if (rideOn && cur.steps[rideOn.i] === s) { Object.assign(ride, { on: true, along: rideOn.along, fixAt: rideOn.at }); if (rideOn.no && !train) train = { i: rideOn.i, no: rideOn.no, at: 0 }; }
+  if (rideOn && cur.steps[rideOn.i] === s) { Object.assign(ride, { on: true, along: rideOn.along, fixAt: rideOn.at }); if (rideOn.no && !train) train = { i: rideOn.i, no: rideOn.no, made: 0 }; }
   return ride;
 }
 // 위치를 노선 선에 비춰서 얼마나 왔는지 구해요. 노선에서 너무 멀면 null.
@@ -3331,19 +3389,17 @@ function rideFix(r) {
     if (best.along <= 80 || (g && posAcc > VERY_BLUR_M && best.along < g.along - one)) return null;
     if (trainFresh() && !(posAcc <= TRAIN_ACC)) return null;   // 열차 자료가 있으면 정확한 위치만 믿어요
     // 같은 자리(40m 안)로 다시 오는 위치: 땅속에서도 휴대폰이 마지막 위치를 계속 보내요(청담대교에서 6분 멈춤, 12-17).
-    // 시계를 다시 맞추지 않고 그 자리에 처음 온 때부터 재요. 30초가 지나면 짐작으로 넘겨요.
-    if (r.stay && geoDist(r.stay.x, r.stay.y, x, y) <= STAY_M) {
-      r.along = r.stay.along; r.fixAt = r.stay.at; keepRideOn(r);
-      return Date.now() - r.stay.at > 30000 ? null : r.along;
-    }
-    r.stay = { x, y, at: Date.now(), along: best.along };
+    // 시계도 자리도 건드리지 않아요(그사이 온 열차 자료를 덮어쓰지 않게, 12-21). 30초가 지나면 짐작으로 넘겨요.
+    if (r.stay && geoDist(r.stay.x, r.stay.y, x, y) <= STAY_M) return Date.now() - r.stay.at > 30000 ? null : shownAlong(r);
+    r.stay = { x, y, at: Date.now() };
+    setAlong(r, best.along, Date.now()); keepRideOn(r);
+    return shownAlong(r);
   }
   r.along = best.along; r.fixAt = Date.now();
-  if (s0 && r.on) keepRideOn(r);
   return r.along;
 }
 // 내릴 곳이 몇 번째 뒤인지: 0 = 이번 정류장, 1 = 다음 정류장, 2 = 2정류장 뒤
-function stopsLeft(r, along = r.along) { return r.stops.length - 1 - Math.max(1, r.stops.filter(a => a < along - passOf(r.s)).length); }
+function stopsLeft(r, along = Math.max(r.along, r.floor || 0)) { return r.stops.length - 1 - Math.max(1, r.stops.filter(a => a < along - passOf(r.s)).length); }
 const stopWord = s => s.mode === "subway" ? "역" : "정류장";
 const alightName = s => stName(s, s.alight);
 function alightNotice(s, left) {
@@ -3379,13 +3435,13 @@ function rideNow(s) {
     return;
   }
   if (s.mode === "subway" && !r.on) keepRideOn(r);   // 노선을 따라 움직였으면 탄 거예요
-  const left = stopsLeft(r);
+  const sub = s.mode === "subway" && r.on, left = stopsLeft(r, sub ? shownAlong(r) : r.along);
   $("bnArr").hidden = true;   // 탔으면 도착 정보는 필요 없어요
   $("bnDist").textContent = left === 0 ? `이번 ${stopWord(s)}` : left === 1 ? `다음 ${stopWord(s)}` : `${left}${s.mode === "subway" ? "정거장" : "정류장"} 뒤`;   // 알림 창과 같은 말로
   $("bnAct").textContent = `${alightName(s)}에서 내리기`;
   drawRemain((s.meters || r.len) * (1 - a / (r.len || 1)));
   live.textContent = left === 0 ? `🔔 이번 ${stopWord(s)}에서 내리세요!` : left === 1 ? `🔔 다음 ${stopWord(s)}에서 내려요` : "내릴 때가 되면 알려 드려요";
-  alightNotice(s, left);
+  alightNotice(s, left === 0 && sub && stopsLeft(r, r.along) > 0 ? 1 : left);   // 짐작한 자리로는 '내리세요'라고 안 해요
 }
 // 지하철: 위치가 30초 넘게 끊기면 마지막으로 잡힌 자리부터 시간으로 짐작해요.
 function rideByTime() {
@@ -3429,8 +3485,9 @@ function stopsState(s) {
     const g = at(t.along);
     return { st: trainFresh() ? "train" : "guess", ...g, end: !trainFresh() && g.cur === n && n > 1, n };
   }
-  if (r.along <= far) return { st: "wait", k: 0, n };
-  return { st: r.side > 500 ? "off" : lost > 60 ? "lost" : "ride", ...at(r.along), n };
+  const al = Math.max(r.along, r.floor || 0);
+  if (al <= far) return { st: "wait", k: 0, n };
+  return { st: r.side > 500 ? "off" : lost > 60 ? "lost" : "ride", ...at(al), n };
 }
 function paintStops() {
   const s = guiding && cur.steps[cur.i], box = $("stopPanel");
@@ -3466,7 +3523,7 @@ function paintOnboard(s, x, names) {
   const r = rideOf(s), on = x.st !== "wait" && (r.on || r.along > 80);
   $("guide").classList.toggle("onboard", on); $("bnOne").hidden = !on;
   if (!on) return;
-  const g = subGuess(s, r), along = g ? g.along : r.along, k = Math.min(1, Math.max(0, along / (r.len || 1)));
+  const g = subGuess(s, r), along = g ? g.along : Math.max(r.along, r.floor || 0), k = Math.min(1, Math.max(0, along / (r.len || 1)));
   const min = s.minutes ? Math.max(1, Math.round(g ? g.min : s.minutes * (1 - k))) : null;
   const t = `${ARROWS[s.turn]} ${$("bnDist").textContent} · ${$("bnAct").textContent}`;
   if ($("bnOneT").textContent !== t) $("bnOneT").textContent = t;
@@ -3568,7 +3625,8 @@ function subGuess(s, r) {
   if (s.mode !== "subway" || !s.minutes) return null;
   const gone = (Date.now() - r.fixAt) / 60000;
   if (gone <= 0.5 && !(r.on && r.along <= 80) && !trainFresh()) return null;   // 열차 자료로 고친 뒤에도 바로 이어서 움직여요
-  return { along: Math.min(r.len, r.along + r.len * gone / s.minutes), min: s.minutes * (1 - r.along / (r.len || 1)) - gone };
+  const along = Math.min(r.len, r.along + r.len * gone / s.minutes), min = s.minutes * (1 - r.along / (r.len || 1)) - gone;
+  return r.floor > along ? { along: r.floor, min: s.minutes * (1 - r.floor / (r.len || 1)) } : { along, min };   // 뒤라는 자료가 왔으면 보이던 자리에서 기다려요
 }
 // 지도에 그릴 내 자리: 땅속 짐작 → 지금 위치 → (300m보다 흐리면) 마지막으로 믿을 만했던 자리
 function mePos() {
@@ -3634,7 +3692,7 @@ function goBack() {
   undo = null; train = null; manualAt = Date.now(); hideNotice();
   goStep(u.from);   // 여기서 rideOn이 지워져요
   const s = cur.steps[cur.i]; sure = u.sure; sureAt = u.sureAt;
-  if (isRide(s)) { const r = rideOf(s); r.along = u.along; r.fixAt = u.fixAt; if (u.on) keepRideOn(r); rideByTime(); paintStops(); }
+  if (isRide(s)) { const r = rideOf(s); r.along = u.along; r.fixAt = u.fixAt; r.floor = 0; r.back = r.stay = null; if (u.on) keepRideOn(r); rideByTime(); paintStops(); }
   drawMe(); askRide();
 }
 $("rideAskBtn").onclick = () => {
@@ -3644,7 +3702,7 @@ $("rideAskBtn").onclick = () => {
     if (!isRide(cur.steps[cur.i])) { const j = nextSubway(); if (j < 0) return; goStep(j); }
     const r = rideOf(cur.steps[cur.i]);
     hideNotice(); [0, 1, 2, "t"].forEach(k => noticeDone.delete(`alight${cur.i}-${k}`));   // 기다리는 동안 짐작으로 나온 알림은 없던 일로
-    r.along = 0; r.fixAt = Date.now(); keepRideOn(r); pickTrain();
+    r.along = 0; r.fixAt = Date.now(); r.floor = 0; r.back = r.stay = null; keepRideOn(r); pickTrain();
     toast("내릴 때가 되면 알려 드릴게요.");
     rideByTime(); paintStops(); drawMe(); keepUndo(from, was);
   } else if (askKind === "off") {
@@ -3663,16 +3721,17 @@ function underTick() {
 setInterval(underTick, 2000);
 /* ===== 열차 따라가기 (수도권 지하철, 12-17 사용자와 정함) =====
    [열차를 탔어요]를 누를 때 탄 역에 진입·도착·막 출발한 우리 방향 열차를 그 열차로 정하고,
-   20초마다 그 열차가 지금 있는 역을 받아 짐작보다 먼저 써요. 1분 넘게 못 받으면 조용히 시간 짐작으로 돌아가요. */
-const TRAIN_POLL = 20000, TRAIN_KEEP = 60000, TRAIN_ACC = 50, TRAIN_LEFT_M = 160;
-let train = null;   // { i: 단계, no: 열차 번호, at: 마지막으로 받은 때 }
-const trainFresh = () => !!(train && train.no && train.i === cur.i && Date.now() - train.at < TRAIN_KEEP);
+   20초마다 그 열차가 지금 있는 역을 받아 짐작보다 먼저 써요. 서울시 자료는 1~4분 늦게 와요 →
+   만들어진 때부터 지난 시간만큼 앞으로 옮겨 보여 주고, 만들어진 지 3분이 넘으면 안 쓰고 시간 짐작으로 돌아가요(12-23). */
+const TRAIN_POLL = 20000, TRAIN_KEEP = 180000, TRAIN_ACC = 50, TRAIN_LEFT_M = 160;
+let train = null;   // { i: 단계, no: 열차 번호, made: 자료가 만들어진 때 }
+const trainFresh = () => !!(train && train.no && train.i === cur.i && Date.now() - train.made < TRAIN_KEEP);
 const normName = n => (n || "").replace(/\(.*?\)/g, "").replace(/역$/, "").trim();
 async function pickTrain() {
   const s = cur.steps[cur.i], i = cur.i;
   train = null;
   if (!API_BASE || !s || s.mode !== "subway" || !inCapital(s) || !stopNames(s)) return;
-  const mine = train = { i, no: null, at: 0 };
+  const mine = train = { i, no: null, made: 0 };
   try {
     const d = await api("/train", { line: s.line, station: s.board, next: s.next || "" });
     if (train !== mine || cur.i !== i) return;
@@ -3688,14 +3747,15 @@ async function trackTrain() {
     const d = await api("/train", { line: s.line, no: t.no });
     if (train !== t || cur.i !== t.i || !d.found) return;
     const names = stopNames(s), k = names ? names.findIndex(n => normName(n) === normName(d.station)) : -1;
-    if (k < 0) return;   // 우리 구간 밖이에요
+    const made = Date.now() - (d.ago || 0) * 1000;
+    if (k < 0 || Date.now() - made >= TRAIN_KEEP) return;   // 우리 구간 밖이거나 너무 늦은 자료예요
     const r = rideOf(s), st = d.status;
     // 0 진입·1 도착: 그 역 / 2 출발: 그 역을 막 지남 / 3 전역 출발: 앞 역과 그 역 사이
     const a = st === 2 ? r.stops[k] + TRAIN_LEFT_M : st === 3 && k > 0 ? r.stops[k - 1] + TRAIN_LEFT_M : r.stops[k];
-    r.along = Math.min(r.len, Math.max(0, a)); r.fixAt = Date.now() - Math.min(60, d.ago || 0) * 1000; r.stay = null;
-    t.at = Date.now(); keepRideOn(r);
-    const n = r.stops.length - 1, at = st === 3 ? k - 1 : k;   // 열차가 있는(막 떠난) 역
-    if (n - at <= 2 && !(at === n && st === 3)) alightNotice(s, Math.max(0, n - at));
+    setAlong(r, Math.min(r.len, Math.max(0, a)), made); t.made = made; keepRideOn(r);
+    // '2정거장 뒤'·'다음 역'은 앞으로 옮긴 자리로, '이번 역에서 내리세요'는 자료가 바로 전 역을 떠났다고 할 때만(일찍 내리실까 봐)
+    const n = r.stops.length - 1, left = k === n || (k === n - 1 && st === 2) ? 0 : Math.max(1, n - r.stops.filter(q => q <= shownAlong(r) + 1).length + 1);
+    if (left <= 2) alightNotice(s, left);
     rideByTime(); paintStops(); drawMe(); askRide();
   } catch (e) {}
 }
@@ -3932,7 +3992,7 @@ restoreTrip();
 if (SIM) window.__sim = {
   api: API_BASE, cur: () => cur, here: () => hereText, mode: () => planMode,
   go: d => { dest = { ...d, src: "search" }; renderHome(); return goPreview(); },
-  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime, paintStops, under: underTick, me: mePos, arr: refreshArrival, arrStart: startArrival, train: trackTrain,
+  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime, paintStops, under: underTick, me: mePos, arr: refreshArrival, arrStart: startArrival, addr: setAddr, order: orderPlaces, train: trackTrain,
 };
 }
 </script>
