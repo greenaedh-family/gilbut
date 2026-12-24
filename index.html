@@ -379,7 +379,7 @@
 /* 3. 길 미리보기 */
   #pvMsg:empty { display: none; }
   /* 3. 경로 미리보기 */
-  .prev-head { display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 4px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .prev-head { display: flex; align-items: center; gap: 12px; padding: 4px 10px 4px 4px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .pvline { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; font-size: 20px; line-height: 1.35; }
   .pvline .nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 24px; font-weight: 800; }
   .pvline .go { flex: none; font-size: 24px; font-weight: 800; }
@@ -421,6 +421,7 @@
   .strip.many .lchip { height: 25px; padding: 0 3px; font-size: 14px; letter-spacing: -0.9px; border-radius: 6px; } .strip.many small { font-size: 16px; letter-spacing: -0.8px; }
   /* 아주 작은 휴대폰 */
   @media (max-width: 345px) {
+    .prev-head { gap: 8px; }
     .choose { padding-left: 10px; padding-right: 10px; } .rbig, .rbig.best { padding-left: 10px; padding-right: 10px; }
     .strip { gap: 4px; --w: 50px; } .strip.mid { --w: 38px; } .strip.many { --w: 26px; gap: 2px; } .strip.many > span b, .strip.many small { font-size: 14px; } .strip.mid .lchip { font-size: 15px; padding: 0 4px; letter-spacing: -0.8px; } .strip.many .lchip { font-size: 12px; padding: 0 2px; }
   }
@@ -1337,7 +1338,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-24.39";
+const APP_VER = "2026-12-24.40";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1460,16 +1461,27 @@ async function checkLocPermission() {
 // 처음 한 번은 위치를 묻기 전에 '허용을 눌러 주세요'를 먼저 보여 줘요(실수로 '거부'를 누르지 않게).
 // 이미 허용됐거나 거부된 휴대폰, 연습 모드는 건너뛰어요.
 // 따라 하기는 휴대폰 허락 창에 답한 뒤에 시작해요(두 창이 겹쳐 떴어요, 12-24).
+let carried = false;   // 카카오톡 등에서 도착지를 들고 넘어왔어요
+function takeCarried() {
+  const m = /^#to=(.+)$/.exec(location.hash); if (!m || !API_BASE) return;
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  try {
+    const [name, address, x, y] = JSON.parse(decodeURIComponent(m[1]));
+    if (typeof name !== "string" || !name.trim() || !(x > 124 && x < 132 && y > 33 && y < 39.5)) return;   // 우리나라 좌표만
+    dest = { name: name.slice(0, 60), address: String(address || "").slice(0, 100), x, y, src: "other", foundAt: Date.now() }; carried = true;
+  } catch (e) {}
+}
+function afterLoc() { if (carried) { carried = false; if (dest && $("home").classList.contains("on")) goPreview(); } else maybeTour(); }   // 이어서 길을 찾을 때는 사용법을 안 띄워요
 let locAnswered = null;   // 허락 창에 답했을 때(위치를 받았거나 못 받았을 때) 한 번 부를 일
 function answered() { const f = locAnswered; locAnswered = null; if (f) f(); }
 async function startLocate() {
-  if (!API_BASE || !canStore) { maybeTour(); return locateHere(); }
+  if (!API_BASE || !canStore) { afterLoc(); return locateHere(); }
   let st = "", perm = null;
   try { if (navigator.permissions && navigator.permissions.query) { perm = await navigator.permissions.query({ name: "geolocation" }); st = perm.state; } } catch (e) {}
   const go = () => {
     save("locAsked", true);
-    if (st === "granted" || st === "denied") maybeTour();
-    else { locAnswered = maybeTour; if (perm && perm.addEventListener) perm.addEventListener("change", answered, { once: true }); }
+    if (st === "granted" || st === "denied") afterLoc();
+    else { locAnswered = afterLoc; if (perm && perm.addEventListener) perm.addEventListener("change", answered, { once: true }); }
     return locateHere();
   };
   if (load("locAsked", false) || st === "granted" || st === "denied") return go();
@@ -1849,6 +1861,7 @@ async function nearList(center, label, target, my) {
     if (my !== suggSeq) return;
     if (list.length) break;
   }
+  if (!list.length && !await stillEmpty(my)) return;
   const box = $("pickList"); box.innerHTML = "";
   box.appendChild(nearHead(`${label} 근처 '${target}'${list.length > 1 ? " · 가까운 순" : ""}`));
   if (!list.length) {
@@ -1872,6 +1885,7 @@ async function nearSearch(nq, my) {
   let anchors = [];
   try { anchors = (await searchPlaces(nq.anchor, 8)).filter(a => a.x); } catch (e) { anchors = []; }
   if (my !== suggSeq) return;
+  if (!anchors.length && !await stillEmpty(my)) return;
   if (!anchors.length) { say(`'${nq.anchor}'을(를) 못 찾았어요`, "동네 이름을 같이 말해 주세요. (예: 자양동 대주파크빌)"); return; }
   // 같은 이름이 서로 먼 곳(1.5km 넘게)에 있으면 어느 곳인지 골라 달라고 해요.
   const core = nq.anchor.split(" ").pop().replace(/\s/g, "");
@@ -1888,9 +1902,19 @@ async function nearSearch(nq, my) {
 }
 
 // 자동 완성: 글자를 칠 때마다 바로(0.12초) 찾고, 치는 중에도 가장 최근에 받은 결과를 보여 줘요(2026-12-12 사용자 요청).
-let suggSeq = 0, suggTimer = null, suggShown = 0;
+// 덜 친 글자(ㄷ, ㅇ, 천지인 자판의 ㆍ)는 빼고 찾아요. "대전ㅇ" → "대전" (12-24 어머니 테스트)
+const dropHalf = q => q.replace(/[\s\u3131-\u318e\u1100-\u11ff\ua960-\ua97f\ud7b0-\ud7ff\u00b7\u2025]+$/, "");
+const EMPTY_WAIT = 1500;   // 손을 멈춘 지 이만큼 지나야 "없어요"라고 해요
+let suggSeq = 0, suggTimer = null, suggShown = 0, typedAt = 0;
+function showFinding() { const box = $("pickList"); box.innerHTML = ""; box.appendChild(itemEl("⏳", "찾는 중이에요…", "", () => {})); box.hidden = false; $("pickCard").hidden = true; }
+// 결과가 없을 때: 더 치는지 기다려 봐요. 그사이 글자가 바뀌었으면 false
+async function stillEmpty(my) {
+  const q = $("pickInput").value; suggShown = my; showFinding();
+  await new Promise(r => setTimeout(r, Math.max(0, typedAt + EMPTY_WAIT - Date.now())));
+  return my === suggSeq && $("pickInput").value === q;
+}
 function runSuggest() {
-  clearTimeout(suggTimer);
+  clearTimeout(suggTimer); typedAt = Date.now();
   const q = $("pickInput").value.trim();
   if (q) hideMicHint();
   $("pickEx").hidden = !!q || tourAt < 0;
@@ -1902,16 +1926,16 @@ function runSuggest() {
   }
   suggTimer = setTimeout(async () => {
     const my = ++suggSeq;
-    const nq = API_BASE ? parseNear(q) : null;
+    const qq = dropHalf(q), nq = API_BASE ? parseNear(qq) : null;
     if (nq) { suggShown = my; await nearSearch(nq, my); return; }
     let list = [], err = null;
-    try { list = await searchPlaces(API_BASE ? plainQuery(q) : q, 8); } catch (e) { list = []; err = e; }
+    try { if (qq) list = await searchPlaces(API_BASE ? plainQuery(qq) : qq, 8); } catch (e) { list = []; err = e; }
     // 더 새로 친 글자의 결과가 이미 나왔으면 버려요. 아직이면 지금 결과라도 보여 줘요.
     if (my < suggShown) return;
     const now = $("pickInput").value.trim();
     if (!now) return;
     // 결과가 하나도 없으면 잠깐 기다렸다가(치는 중일 수 있어요) 획 하나 차이를 고쳐 다시 찾아요.
-    let fixed = null; const word = plainQuery(q);
+    let fixed = null; const word = plainQuery(qq);
     if (!err && !list.length && now === q && API_BASE && typoFixes(word).length) {
       suggShown = my; box.innerHTML = ""; box.appendChild(itemEl("⏳", "찾는 중이에요…", "", () => {})); box.hidden = false; $("pickCard").hidden = true;
       await new Promise(r => setTimeout(r, TYPO_WAIT));
@@ -1925,10 +1949,10 @@ function runSuggest() {
       $("pickList").appendChild(itemEl("📶", err.message, "여기를 누르면 다시 찾아요", () => runSuggest()));
       $("pickList").hidden = false; $("pickCard").hidden = true; return;
     }
-    if (!list.length && now !== q) return;   // 치는 중 '없어요'는 보여 주지 않아요
+    if (!list.length && (now !== q || !await stillEmpty(my))) return;   // 치는 중 '없어요'는 보여 주지 않아요
     suggShown = my;
     $("pickList").innerHTML = "";
-    if (!list.length) { $("pickList").appendChild(itemEl("🔍", "찾는 곳이 없어요", "다른 이름이나 주소로 찾아 주세요", () => {})); if (q !== lastEmptyQ) { lastEmptyQ = q; trackSearch(q, "empty", 0); } }
+    if (!list.length) { $("pickList").appendChild(itemEl("🔍", "찾는 곳이 없어요", "다른 이름이나 주소로 찾아 주세요", () => {})); if (qq && q !== lastEmptyQ) { lastEmptyQ = q; trackSearch(q, "empty", 0); } }
     if (fixed) $("pickList").appendChild(nearHead(`'${word}' 대신 '${fixed.word}'${roJosa(fixed.word)} 찾았어요`));
     const o = API_BASE ? orderPlaces(fixed ? fixed.word : word, list) : { list };
     list = o.list;
@@ -1979,11 +2003,13 @@ const IN_APP_INFO = [
 const IN_APP = !!IN_APP_INFO;
 /* 앱 안에서 열렸으면 위쪽 띠로 바깥 브라우저(아이폰 Safari / 안드로이드 기본 브라우저)로 여는 버튼을 보여 줘요.
    자동으로 넘기지 않아요(어르신이 당황하지 않게). 안 열리면 메뉴로 여는 방법을 보여 줘요. */
+// 골라 둔 도착지를 # 뒤에 담아요(서버로 안 가는 부분). 새 창에서 바로 이어서 길을 찾아요(12-24)
+function carryHash() { return dest && !dest.here && dest.x != null ? "#to=" + encodeURIComponent(JSON.stringify([dest.name, dest.address || "", Number(dest.x), Number(dest.y)])) : ""; }
 function externalUrl() {
   const here = location.href.split("#")[0];
-  if (/KAKAOTALK/i.test(navigator.userAgent)) return "kakaotalk://web/openExternal?url=" + encodeURIComponent(here);
+  if (/KAKAOTALK/i.test(navigator.userAgent)) return "kakaotalk://web/openExternal?url=" + encodeURIComponent(here + carryHash());
   if (!IOS) return `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(here)};end`;
-  return "x-safari-" + here;   // 최근 iOS에서 Safari로 여는 주소(앱에 따라 안 될 수 있어요)
+  return "x-safari-" + here + carryHash();   // 최근 iOS에서 Safari로 여는 주소(앱에 따라 안 될 수 있어요)
 }
 function openOutside() { const u = externalUrl(); if (window.__nav) window.__nav(u); else location.href = u; }   // __nav: 시험용
 if (IN_APP && API_BASE) {
@@ -2016,26 +2042,30 @@ function hideMicHint() {
 $("micHintX").onclick = hideMicHint;
 $("micHintGo").onclick = () => $("micBtn").click();
 let rec = null;
+// 음성 검색 기록(12-24): 알아들었으면 ok, 아니면 까닭만. 목소리나 말한 내용은 안 남겨요
+const VOICE_WHY = { "not-allowed": "denied", "service-not-allowed": "denied", "no-speech": "nospeech", "network": "network", "audio-capture": "nomic" };
+function trackVoice(why) { track("voice", why ? { result: "error", err_code: why } : { result: "ok" }); }
 $("micBtn").onclick = () => {
   hideMicHint(); save("micUsed", true);
   if (IN_APP) {
-    const [, app, how] = IN_APP_INFO;
+    trackVoice("inapp"); const [, app, how] = IN_APP_INFO;
     toast(`${app} 안에서는 🎤 말로 찾기가 안 돼요. ${how}을(를) 눌러 ${IOS ? "Safari" : "크롬"}에서 열어 주세요. 지금은 ${KEYBOARD_TIP}`);
     $("pickInput").focus();   // 자판이 바로 떠서 자판의 🎤를 누를 수 있게
     return;
   }
-  if (!SR) { toast("이 브라우저는 말로 찾기를 지원하지 않아요. " + KEYBOARD_TIP); $("pickInput").focus(); return; }
+  if (!SR) { trackVoice("unsupported"); toast("이 브라우저는 말로 찾기를 지원하지 않아요. " + KEYBOARD_TIP); $("pickInput").focus(); return; }
   if (rec) { rec.stop(); return; }
-  let heard = "";
+  let heard = "", bad = "";
   rec = new SR(); rec.lang = "ko-KR"; rec.interimResults = true; rec.continuous = false;
   rec.onresult = e => { heard = Array.from(e.results).map(r => r[0].transcript).join("").trim(); $("pickInput").value = heard; };
   rec.onerror = e => {
+    bad = VOICE_WHY[e.error] || "other";
     const why = { "not-allowed": "마이크 사용을 허락해 주세요.", "service-not-allowed": "마이크 사용을 허락해 주세요.", "no-speech": "말씀이 안 들렸어요.", "network": "인터넷 연결을 확인해 주세요.", "audio-capture": "마이크를 찾지 못했어요." }[e.error];
     toast((why || `말로 찾기가 안 됐어요 (이유: ${e.error}).`) + " " + KEYBOARD_TIP);
   };
-  rec.onend = () => { $("micBtn").textContent = "🎤"; rec = null; if (heard) runSuggest(); };
+  rec.onend = () => { $("micBtn").textContent = "🎤"; rec = null; trackVoice(heard ? "" : bad || "nospeech"); if (heard) runSuggest(); };
   try { rec.start(); $("micBtn").textContent = "⏹"; toast("말씀하세요…"); }
-  catch (e) { rec = null; toast(`말로 찾기를 시작하지 못했어요. ` + KEYBOARD_TIP); }
+  catch (e) { rec = null; trackVoice("other"); toast(`말로 찾기를 시작하지 못했어요. ` + KEYBOARD_TIP); }
 };
 
 /* ===== 가까운 갈 만한 곳 (기획안 12-15 B) =====
@@ -4447,6 +4477,7 @@ startOpen();   // 이용 기록: 앱을 열었어요
 start3d();   // 그림 문자 → 3D 아이콘
 planMode = load("mode", "walk") === "transit" && API_BASE ? "transit" : "walk";
 if (navigator.onLine === false) setNet("off");   // 처음 열 때부터 인터넷이 꺼져 있으면
+takeCarried();
 renderHome();
 // 처음 온 사람: 소개를 다 본 뒤에 위치 허락을 물어요(소개 위에 허락 창이 겹치지 않게).
 // 저장소를 못 쓰는 브라우저(사생활 보호 모드 등)는 매번 소개가 뜨지 않게 건너뛰어요.
