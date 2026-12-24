@@ -154,7 +154,8 @@
   .d-hand .demo-hand { opacity: 1; } .d-press .s1 .demo-btn { transform: scale(.95); }
   .d-route .s1 { transform: translateY(110%); opacity: 0; } .d-route .demo-cap { opacity: 0; } .d-route .demo-from { opacity: 1; } .d-route .demo-route { stroke-dashoffset: 0; transition: stroke-dashoffset 1.4s ease-in-out; }
   .d-ready .s2 { transform: none; opacity: 1; }
-  @media (prefers-reduced-motion: reduce) { .coach-hand, .coach-hand i, .coach.tap .coach-hole { animation: none; } .coach-demo * { transition: none !important; } }
+  /* '동작 줄이기'(12-24): 손가락 같은 작은 움직임은 그대로, 크게 미끄러지는 창과 길은 서서히 바뀌게 */
+  @media (prefers-reduced-motion: reduce) { .demo-sheet { transform: none !important; transition: opacity .6s; } .demo-route, .d-route .demo-route { stroke-dashoffset: 0; opacity: 0; transition: opacity .8s; } .d-route .demo-route { opacity: 1; } }
   .coach-bub { position: fixed; left: 24px; right: 24px; max-width: 480px; margin: 0 auto; text-align: center; pointer-events: none; }
   .coach-bub p { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.38; letter-spacing: -.5px; word-break: keep-all; text-shadow: 0 2px 8px rgba(0,0,0,.4); }
   .coach-bub p em { font-style: normal; color: #FFD15C; }
@@ -180,10 +181,10 @@
   .empty-note { margin: 0 18px; color: var(--hint); font-size: 18px; }
   .pick-map, .map-box { position: absolute; inset: 0; background: var(--map-empty); }
   /* 도착 정보 새로고침 링: 30초 동안 차오르면 자동 새로고침, 누르면 바로 */
-  .ring { flex: none; width: 44px; height: 44px; position: relative; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--info); }
+  .ring { flex: none; width: 44px; height: 44px; position: relative; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--primary-strong); }
   .ring svg { position: absolute; left: 7px; top: 7px; width: 30px; height: 30px; transform: rotate(-90deg); }
   .ring circle { fill: none; stroke-width: 3; }
-  .ring .bg { stroke: var(--info-ring); }
+  .ring .bg { stroke: var(--line-rest); }
   .ring .fg { stroke: currentColor; stroke-dasharray: 56.55; stroke-dashoffset: 56.55; stroke-linecap: round; }
   .ring.run .fg { animation: ringFill 30s linear forwards; }
   .ring.loading svg { animation: ringSpin .8s linear infinite; }
@@ -236,6 +237,7 @@
   .mk.mkpin .ppin > span { font-size: 16px; }
   .mk.mkpin::after { display: none; }
   .mk.step.up { margin-bottom: 72px; } .mk.step.up i, .mk.step.up::after { display: none; }   /* 출발 핀과 같은 자리면 핀 바로 위로 */
+  .mk.step.down b { transform: translateY(calc(100% + 26px)); } .mk.step.down i, .mk.step.down::after { visibility: hidden; }
   .mk.mkpin b { background: rgba(255,255,255,.94); color: var(--ink); text-shadow: none; font-size: 16px; max-width: 170px; padding: 3px 9px; border-radius: 14px; margin-bottom: 3px; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
 
 /* 장소 핀: 속이 찬 물방울 + 안 글자(목록 번호, 지도 가운데 '출발'/'도착').
@@ -266,7 +268,6 @@
   @keyframes spOn { from { opacity: .25; } to { opacity: 1; } }
   @keyframes spWave { 0% { transform: scale(.3); opacity: 0; } 20% { opacity: .8; } 100% { transform: scale(1.15); opacity: 0; } }
   @keyframes spMove{0.0%{transform:translate(-64.0px,-4.0px) scale(0.8)}4.0%{transform:translate(-63.6px,-4.0px) scale(0.8)}8.0%{transform:translate(-62.6px,-4.0px) scale(0.8)}12.0%{transform:translate(-60.8px,-3.9px) scale(0.8)}16.0%{transform:translate(-58.4px,-3.7px) scale(0.8)}20.0%{transform:translate(-55.5px,-3.2px) scale(0.8)}24.0%{transform:translate(-52.0px,-2.3px) scale(0.8)}28.0%{transform:translate(-47.8px,-0.8px) scale(0.8)}32.0%{transform:translate(-43.3px,1.4px) scale(0.8)}36.0%{transform:translate(-38.5px,4.6px) scale(0.8)}40.0%{transform:translate(-33.4px,8.5px) scale(0.8)}44.0%{transform:translate(-28.0px,12.1px) scale(0.8)}48.0%{transform:translate(-22.6px,13.8px) scale(0.8)}52.0%{transform:translate(-17.6px,13.1px) scale(0.8)}56.0%{transform:translate(-13.5px,11.3px) scale(0.8)}60.0%{transform:translate(-10.5px,9.3px) scale(0.8)}64.0%{transform:translate(-8.0px,7.5px) scale(0.8)}68.0%{transform:translate(-5.1px,4.9px) scale(0.8)}72.0%{transform:translate(-3.0px,2.9px) scale(0.8)}76.0%{transform:translate(-1.2px,1.2px) scale(0.8)}80.0%{transform:translate(0.0px,0.0px) scale(1)}90%{transform:scale(1.22)}100%{transform:none}}
-  @media (prefers-reduced-motion: reduce) { .splash-road .pin, .splash-road .d, .splash-road .r { animation: none; } }
   .splash-tag { font-size: 16px; font-weight: 600; line-height: 1.3; }
   .splash-name { margin-top: 2px; font-size: 64px; font-weight: 900; line-height: 1.1; }
   .splash-msg { margin-top: 28px; font-size: 18px; font-weight: 400; line-height: 1.6; }
@@ -383,17 +384,17 @@
   .pvline .nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 24px; font-weight: 800; }
   .pvline .go { flex: none; font-size: 24px; font-weight: 800; }
   /* 길 찾는 중 */
-  .pv-load { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 20px 90px; text-align: center; }
+  .pv-load { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 20px; text-align: center; }
   .pv-load[hidden] { display: none; }
-  .pv-load > b { margin-top: 22px; font-size: 24px; word-break: keep-all; } .pv-load > p { margin: 8px 0 26px; font-size: 20px; line-height: 1.5; color: var(--sub); word-break: keep-all; }
-  .ld-ic { width: 150px; height: 150px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-card); display: flex; align-items: center; justify-content: center; } .ld-ic img { width: 88px; }
+  .pv-load > b { margin-top: 14px; font-size: 20px; word-break: keep-all; } .pv-load > p { margin: 4px 0 0; font-size: 18px; line-height: 1.5; color: var(--sub); word-break: keep-all; }
+  .pv-load > button { margin-top: 20px; }
+  .ld-ic { width: 104px; height: 104px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-card); display: flex; align-items: center; justify-content: center; } .ld-ic img { width: 60px; }
   .pv-load.find .ld-ic, .pv-load:not(.find) .ld-walk { display: none; }
-  .ld-walk { position: relative; width: 300px; height: 160px; } .ld-walk svg { position: absolute; inset: 0; } .ld-walk .ppin { position: absolute; } .ld-walk .a { left: 20px; top: 40px; } .ld-walk .b { left: 220px; top: 18px; }
+  .ld-walk { position: relative; width: 300px; height: 160px; zoom: .7; } .ld-walk .ppin.big > span { font-size: 22px; } .ld-walk svg { position: absolute; inset: 0; } .ld-walk .ppin { position: absolute; } .ld-walk .a { left: 20px; top: 40px; } .ld-walk .b { left: 220px; top: 18px; }
   .ld-walk path { fill: none; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 1 17; } .ld-walk .p0 { stroke: var(--line-rest); } .ld-walk .p1 { stroke: var(--primary); clip-path: inset(-20px 50% -20px 0); animation: ldPath 3.2s linear infinite; }
   .ld-walk img { position: absolute; left: 0; top: 0; width: 56px; transform: translate(122px, 8px); animation: ldWalk 3.2s linear infinite; }
   @keyframes ldWalk { 0% { transform: translate(56px, 46px); opacity: 0; } 10% { transform: translate(70px, 34px); opacity: 1; } 30% { transform: translate(100px, 12px); } 50% { transform: translate(122px, 8px); } 70% { transform: translate(150px, 22px); } 90% { transform: translate(180px, 38px); opacity: 1; } 100% { transform: translate(192px, 38px); opacity: 0; } }
   @keyframes ldPath { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
-  @media (prefers-reduced-motion: reduce) { .ld-walk .p1, .ld-walk img { animation: none; } }
   .tabs-wrap { background: var(--surface); padding: 4px 14px; border-bottom: 1px solid var(--line); }
   .choose { flex: 1; overflow-y: auto; padding: 14px 16px 24px; }
   .choose-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 10px; min-height: 48px; }
@@ -414,7 +415,7 @@
   .strip > span.ride { flex: 1 1 0; } .strip.many > span.ride { flex: 1 1 auto; }
   .strip > span > i { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; max-width: 100%; min-height: 32px; font-style: normal; }
   .strip > span b { font-size: 18px; font-weight: 800; white-space: nowrap; letter-spacing: -0.5px; }
-  .strip small { font-size: 18px; font-weight: 700; color: var(--ink); white-space: nowrap; letter-spacing: -0.5px; }
+  .strip small { font-size: 18px; font-weight: 400; color: var(--ink); white-space: nowrap; letter-spacing: -0.5px; }
   .strip .lchip { height: 28px; font-size: 18px; }
   .strip.many > span { padding: 7px 0; font-size: 24px; } .strip.many > span b { font-size: 16px; letter-spacing: -0.8px; }
   .strip.many .lchip { height: 25px; padding: 0 3px; font-size: 14px; letter-spacing: -0.9px; border-radius: 6px; } .strip.many small { font-size: 16px; letter-spacing: -0.8px; }
@@ -443,7 +444,7 @@
   /* 대중교통 구간 목록: 오른쪽에 시간 */
   #preview .legs .steps li { align-items: center; margin-bottom: 8px; padding: 12px 14px; border: 0; border-radius: 20px; background: var(--bg); font-size: 20px; font-weight: 800; }
   #preview .legs .steps li > div { flex: 1; min-width: 0; }
-  #preview .legs .steps li small { font-size: 18px; font-weight: 600; }
+  #preview .legs .steps li small { font-size: 18px; font-weight: 400; }
   #preview .legs .steps li u { flex: none; margin-left: auto; text-decoration: none; font-size: 20px; }
   #preview .legs .steps li.ride { display: block; padding: 14px; }
   .lg-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; } .lg-h .lc { font-style: normal; } .lg-h .lchip { height: 32px; padding: 0 10px; font-size: 20px; }
@@ -473,9 +474,9 @@
   .sum-area { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); padding: 12px 18px 0; }
   .sum-sub { font-size: 18px; color: var(--sub); margin-top: 2px; }
   .sum .other { margin-left: auto; min-height: 48px; padding: 6px 12px; font-size: 16px; }
-  .arr { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800; color: var(--info); margin-top: 2px; }
+  .arr { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800; color: var(--primary-strong); margin-top: 2px; }
   .arr[hidden] { display: none; }
-  .arr-t { flex: 0 1 auto; }
+  .arr-t { flex: 0 1 auto; word-break: keep-all; text-wrap: balance; }
   .sum { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .sum .mode { font-size: 16px; font-weight: 800; color: var(--primary-strong); background: var(--primary-soft); border-radius: 14px; padding: 3px 8px; }
   .sum b { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; }
@@ -514,6 +515,7 @@
   .bn-act { font-size: 24px; font-weight: 800; line-height: 1.25; margin-top: 4px; }
   .bn-mark { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; background: var(--banner-chip); border-radius: 14px; padding: 10px 12px; font-size: 20px; font-weight: 700; }
   .bn-mark button { flex: none; font-size: 16px; font-weight: 700; color: var(--on-color); opacity: .85; text-decoration: underline; min-height: 48px; }
+  .banner.off .bn-mark { display: none; }   /* 돌라는 말이 두 가지면 헷갈려요(12-24) */
   .bn-live { margin-top: 8px; font-size: 18px; font-weight: 800; min-height: 1.2em; }
   .guide-map { position: relative; flex: 1; min-height: 160px; }
   .map-btns { position: absolute; right: 10px; top: 10px; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
@@ -1010,7 +1012,7 @@
   <div class="prev-actions safe-bot" id="pvActions" hidden style="background:var(--white);padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)">
     <button class="btn-main" id="startBtn" type="button">안내 시작</button>
   </div>
-  <!-- 대중교통 종류: 모든 길 / 버스만 / 지하철만 / 버스 + 지하철 -->
+  <!-- 대중교통 종류: 전체 / 버스만 / 지하철만 / 버스 + 지하철 -->
   <div class="modal" id="kindModal" role="dialog" aria-modal="true" aria-labelledby="kindTitle" hidden>
     <div class="sheet safe-bot pref-sheet">
       <h2 id="kindTitle">무엇을 타고 갈까요?</h2>
@@ -1335,7 +1337,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-24.38";
+const APP_VER = "2026-12-24.39";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1534,12 +1536,14 @@ function tagEl(text, cls) {   // 지도 위 말풍선 핀: 꼬리 끝이 그 자
   const b = document.createElement("b"); b.textContent = text; d.append(b, document.createElement("i")); return d;
 }
 // 지도 위 출발·도착 핀: 검색 화면과 같은 물방울 핀(핀 끝이 그 자리, yAnchor 1). 이름이 있으면 핀 위에 작게 써요.
-// 이름표 자리가 출발 핀과 거의 같으면(40m 안) 핀 바로 위로 올려요. 안 그러면 핀이 글자를 가려요(12-24)
+// 노란 이름표가 출발 핀을 가리지 않게(12-24): 10m 안이면 핀 바로 위로, 40m 안이고 화면에서 핀보다 아래면 그 자리 아래로.
 function stepEl(text, x, y) {
-  const el = tagEl(text, "step"), p = cur.path[0];
-  if (p && geoDist(Number(x), Number(y), Number(p[0]), Number(p[1])) < 40) el.classList.add("up");
+  const el = tagEl(text, "step"), p = cur.path[0]; if (!p) return el;
+  const d = geoDist(Number(x), Number(y), Number(p[0]), Number(p[1]));
+  if (d < 10) el.classList.add("up"); else if (d < 40) { el._from = geoBearing(Number(p[0]), Number(p[1]), Number(x), Number(y)); placeStep(el); }
   return el;
 }
+function placeStep(el) { if (el && el._from != null) el.classList.toggle("down", Math.cos((el._from + (rotOn ? rotDeg : 0)) * Math.PI / 180) < 0.3); }   // 지도가 돌면 위아래도 바뀌어요
 function pinEl(which, name) {
   const d = document.createElement("div"); d.className = "mk mkpin " + which;
   if (name) { const b = document.createElement("b"); b.textContent = name; d.append(b); }
@@ -2372,7 +2376,8 @@ async function loadRoute(ri, direct) {
       track("route", { mode: "transit", result: "ok", n_results: cur.routes.length, minutes: cur.routes[0].totalMinutes });
       if (!direct && cur.routes.length > 1) showChoose();
       else await pickRoute(Math.min(ri, cur.routes.length - 1));
-      previewTip();
+      if (!$("pvChoose").hidden) askKinds();
+      if ($("kindModal").hidden) previewTip();
     }
     return true;
   } catch (e) {
@@ -2450,7 +2455,7 @@ function renderLegs(r) {
     if (k === first) {   // 첫 번째로 탈 버스·지하철만 실시간 도착 정보를 붙여요
       const arr = document.createElement("span"); arr.className = "arr"; arr.hidden = true;
       li.querySelector(".on div").appendChild(arr);
-      startPvArr(l.s, arr, legs.slice(0, k).reduce((n, x) => n + (x.s.legMeters || x.s.meters || 0), 0), sec => showWait(r, legs, k, sec));
+      startPvArr(l.s, arr, legs.slice(0, k).reduce((n, x) => { const m = x.s.legMeters || x.s.meters || 0; return n + Math.max(x.min, m ? walkMins(m) : 0); }, 0), sec => showWait(r, legs, k, sec));
     }
     $("pvSteps").appendChild(li);
   });
@@ -2467,7 +2472,7 @@ function showWait(r, legs, first, sec) {
   $("pvWait").hidden = !(known && wait >= 2); set("pvWait", known && wait >= 2 ? `기다리는 시간 약 ${wait}분이 들어 있어요` : "");
 }
 /* 대중교통 종류 고르기(12-24 사용자와 정함): 탭 네 칸은 어르신이 헷갈려서 버튼 하나 + 창. 처음 3개만 보이고 [더 보기]로 펴요. */
-const KIND_NAME = { all: "모든 길", bus: "버스만", subway: "지하철만", both: "버스 + 지하철" }, FIRST_ROUTES = 3;
+const KIND_NAME = { all: "전체", bus: "버스만", subway: "지하철만", both: "버스 + 지하철" }, FIRST_ROUTES = 3;
 const kindOf = r => { const has = m => r.steps.some(s => s.mode === m); return has("bus") ? has("subway") ? "both" : "bus" : "subway"; };
 const countKind = k => k === "all" ? cur.routes.length : cur.routes.filter(r => kindOf(r) === k).length;
 let kindPick = "all";
@@ -2480,7 +2485,10 @@ function drawKinds() {
     b.onclick = () => { kindPick = k; drawKinds(); }; box.append(b);
   });
 }
-$("kindBtn").onclick = () => { kindPick = cur.kind || "all"; drawKinds(); $("kindModal").hidden = false; };
+function openKinds() { kindPick = cur.kind || "all"; drawKinds(); $("kindModal").hidden = false; }
+$("kindBtn").onclick = openKinds;
+// 새로 길을 찾으면 무엇을 탈지 먼저 물어요(12-24). 종류가 하나면 안 묻고, 한 번의 길 찾기에 한 번만
+function askKinds() { if (cur.kindAsked || $("kindBtn").hidden) return; cur.kindAsked = true; $("tip").hidden = true; openKinds(); }
 $("kindOk").onclick = () => {
   $("kindModal").hidden = true; if (kindPick === (cur.kind || "all")) return;
   cur.kind = kindPick; cur.allShown = false; renderChoose(); $("pvChoose").scrollTop = 0;
@@ -2864,7 +2872,7 @@ function drawStep() {
   if (isRide(s)) waitText(s);
   $("compass").textContent = (bt && bt.icon) || ARROWS[s.turn] || "↑"; clearRot($("compass"));
   $("banner").className = "banner" + (isRide(s) ? " ride" : "");
-  ride = null; walkLeftM = null; paintStops();
+  ride = null; paintStops();
   if (arrTimer) startArrival();
   $("prevStep").style.opacity = cur.i === 0 ? .35 : 1;
   drawRemain(null);
@@ -2913,26 +2921,27 @@ function catchable(a, walkMin) {   // { sec: 지금부터 남은 초, ... } 또�
   const gone = (Date.now() - a.at) / 1000, x = a.trains.find(x => x.sec != null && x.sec - gone >= walkMin * 60 + CATCH_EXTRA_S);
   return x ? { ...x, sec: x.sec - gone } : null;
 }
+// 오는 차 두 대: "1분 후, 그다음 5분 후", 버스는 "721번 9분 후, 그다음 19분 후"(다른 번호면 번호도). 남은 초를 모르면 ""
+function twoTimes(s, a) {
+  const gone = (Date.now() - a.at) / 1000, bus = s.mode === "bus", say = x => x.sec - gone <= 60 ? "곧 도착" : `${Math.round((x.sec - gone) / 60)}분\u00a0후`;   // 분과 후 사이에서 줄이 안 끊기게
+  const [x, y] = a.trains.filter(t => t.sec != null && t.sec - gone >= -30).sort((p, q) => p.sec - q.sec).filter((t, i, l) => !i || say(t) !== say(l[i - 1]) || t.line !== l[i - 1].line);
+  const no = t => bus && t.line ? t.line + "번 " : "";
+  return !x ? "" : no(x) + say(x) + (y ? `, 그다음 ${y.line !== x.line ? no(y) : ""}${say(y)}` : "");
+}
 function arrText(s, a, walkMin) {
   if (!a) return "";
   const gone = (Date.now() - a.at) / 1000, bus = s.mode === "bus", line = bus ? "" : s.line + " ", kind = bus ? "버스" : "열차";
   if (walkMin != null && a.trains.some(x => x.sec != null)) {
     const ok = catchable(a, walkMin);
-    return ok ? `${Math.round(ok.sec / 60)}분 뒤 ${bus && ok.line ? ok.line + "번 버스" : kind}가 와요` : `탈 수 있는 ${kind}는 조금 뒤에 알려 드려요`;   // 걸어가서 탈 수 있는 차만(12-24)
+    if (ok) return `${Math.round(ok.sec / 60)}분 뒤 ${bus && ok.line ? ok.line + "번 버스" : kind}가 와요`;   // 걸어가서 탈 수 있는 차
   }
+  const two = twoTimes(s, a); if (two) return (bus ? "" : `${line}열차 `) + two;   // 아직 모르면 실제로 오는 두 대(12-24)
   if (bus) return String(a.text).replace(/정거장 전/g, "정류장 전");   // 버스는 정류장, 지하철은 정거장(12-24)
   const list = a.trains.map(x => x.sec == null ? x : { sec: x.sec - gone, text: x.sec - gone <= 60 ? "곧 도착" : `${Math.round((x.sec - gone) / 60)}분 후` })
     .filter(x => !(x.sec != null && x.sec < -30));
   if (!list.some(x => x.sec != null)) return line + a.text;   // 남은 초를 모르면 받은 글 그대로(버스, 옛 서버)
   const names = list.map(x => x.text).filter((m, i, arr) => arr.indexOf(m) === i).slice(0, 2);
   return names.length ? `${line}열차 ${names.join(", 그다음 ")}` : line + "도착 정보가 아직 없어요";
-}
-// 기다리는 화면(12-24): 가장 먼저 오는 것 하나만 짧게. "721번 3분 뒤", 지하철은 "4분 뒤"
-function soonArr(s, a) {
-  const gone = (Date.now() - a.at) / 1000, t = a.trains.filter(x => x.sec != null && x.sec - gone >= -30).sort((p, q) => p.sec - q.sec)[0];
-  if (!t) return arrText(s, a);
-  const left = t.sec - gone;
-  return (s.mode === "bus" && t.line ? t.line + "번 " : "") + (left <= 60 ? "곧 도착" : `${Math.round(left / 60)}분 뒤`);
 }
 // 새로고침 링 만들기 (light: 파란 배너 위 흰색)
 function arrUI(box, light) {
@@ -2947,11 +2956,12 @@ function ringRun(r) { r.classList.remove("loading", "run"); void r.offsetWidth; 
 const ARR_RETRY = 5000, ARR_KEEP = 60000;
 let pvArrTimer = null, pvArrAgain = null, pvArrSeq = 0, pvArr = null;
 function stopPvArr() { clearInterval(pvArrTimer); clearTimeout(pvArrAgain); pvArrTimer = null; pvArrSeq++; pvArr = null; }
-function paintPv() {   // walk: 탈 곳까지 걷는 거리(m), onArr: 탈 수 있는 차가 오는 초를 알려 줘요(도착 시각에 기다리는 시간을 넣게)
-  const p = pvArr, w = p.walk > 0 ? walkMins(p.walk) : null, v = "🕒 " + arrText(p.s, p.a, w);
+function paintPv() {   // walk: 탈 곳까지 걷는 시간(분), onArr: 탈 수 있는 차가 오는 초를 알려 줘요(도착 시각에 기다리는 시간을 넣게)
+  const p = pvArr, w = p.walk > 0 ? p.walk : null, v = "🕒 " + arrText(p.s, p.a, w);
   if (p.el.textContent !== v) p.el.textContent = v;
   const ok = w != null && catchable(p.a, w); if (p.onArr) p.onArr(ok ? ok.sec : null);
 }
+// walk: 탈 곳까지 걷는 시간(분). 화면에 보이는 걷기 시간과 같아요(거리로 센 것이 더 길면 그쪽, 12-24)
 function startPvArr(s, box, walk, onArr) {
   stopPvArr();
   const ui = arrUI(box, false), seq = routeSeq, mine = pvArrSeq; let gotAt = 0;
@@ -2974,7 +2984,7 @@ function startPvArr(s, box, walk, onArr) {
 }
 
 // 안내 중: 지금 타는 중이거나 다음에 탈 버스·지하철이 있으면 30초마다 새로 받아요. (타고 가는 중에는 숨겨요)
-let arrTimer = null, arrAgain = null, gArr = null, gArrAt = 0, gArrFor = null, gData = null, walkLeftM = null;
+let arrTimer = null, arrAgain = null, gArr = null, gArrAt = 0, gArrFor = null, gData = null;
 async function refreshArrival(again) {
   const el = $("bnArr");
   if (!gArr) { gArr = arrUI(el, true); gArr.r.onclick = () => startArrival(); }
@@ -2996,16 +3006,9 @@ async function refreshArrival(again) {
   paintArr();
   el.hidden = false; ringRun(gArr.r);
 }
-// 탈 곳까지 걷는 중이면 " · 역까지 걸어서 1분"
-function walkTail(t) {
-  const s = cur.steps[cur.i], j = cur.steps.indexOf(t);
-  if (isRide(s) || j <= cur.i) return "";
-  const m = (walkLeftM != null ? walkLeftM : s.meters || 0) + cur.steps.slice(cur.i + 1, j).reduce((n, x) => n + (x.meters || 0), 0);
-  return ` · ${stopWord(t)}까지 걸어서 ${walkMins(m)}분`;
-}
 function paintArr() {
   if (!gData || !gArr || gData.s !== gArrFor) return;
-  const v = cur.steps[cur.i] === gData.s ? soonArr(gData.s, gData.a) : "🕒 " + arrText(gData.s, gData.a) + walkTail(gData.s);
+  const v = cur.steps[cur.i] === gData.s ? twoTimes(gData.s, gData.a) || arrText(gData.s, gData.a) : "🕒 " + arrText(gData.s, gData.a);
   if (gArr.t.textContent !== v) gArr.t.textContent = v;
 }
 setInterval(() => {   // 1초마다 줄여요
@@ -3052,7 +3055,7 @@ function drawStepOnMap() {
   if (stepOv) stepOv.setMap(null);
   stepOv = null;
   const s = cur.steps[cur.i], tag = isRide(s) ? (ARROWS[s.turn] || "↑") + " " + s.landmark : stepTagText();
-  if (tag) stepOv = new kakao.maps.CustomOverlay({ map: m, position: LL(t[0], t[1]), content: stepEl(tag, t[0], t[1]), yAnchor: 1, zIndex: 3 });
+  if (tag) { const el = stepEl(tag, t[0], t[1]); stepOv = new kakao.maps.CustomOverlay({ map: m, position: LL(t[0], t[1]), content: el, yAnchor: 1, zIndex: 3 }); stepOv._el = el; }
   if (!follow) {
     const b = new kakao.maps.LatLngBounds(); b.extend(LL(t[0], t[1]));
     const me = mePos(); if (me) b.extend(LL(me.lng, me.lat));
@@ -3093,7 +3096,7 @@ function applyRot() {
     let d = (-heading - rotDeg) % 360; if (d > 180) d -= 360; if (d < -180) d += 360;   // 359°→1° 처럼 넘어갈 때 한 바퀴 돌지 않게
     if (Math.abs(d) >= 2) rotDeg += d;
   } else if (!rotOn) rotDeg = 0;
-  wrap.style.setProperty("--rot", rotDeg + "deg");
+  wrap.style.setProperty("--rot", rotDeg + "deg"); if (stepOv) placeStep(stepOv._el);
   $("rotBtn").querySelector("span").style.transform = `rotate(${rotOn ? rotDeg : 0}deg)`;
 }
 async function setMapRot(on, quiet) {
@@ -3188,6 +3191,14 @@ function movingAlong(w) {
   if (geoDist(Number(p0[0]), Number(p0[1]), Number(p1[0]), Number(p1[1])) <= 3) return false;
   const d = Math.abs((moveDir - geoBearing(Number(p0[0]), Number(p0[1]), Number(p1[0]), Number(p1[1])) + 540) % 360 - 180);
   return d <= MOVE_DEG;
+}
+// 거꾸로 걷고 있는지(12-24): 8m 넘게 움직인 방향이 가야 할 방향과 100° 넘게 다를 때. 나침반만 보고 빨강을 띄우지 않아요
+const BACK_DEG = 100;
+function movingBack(w, aim) {
+  if (moveDir == null || Date.now() - moveAt > MOVE_KEEP) return false;
+  let to = geoBearing(lastPos.lng, lastPos.lat, Number(aim[0]), Number(aim[1]));
+  if (w && w.side <= 20) { const p0 = pointAt(Math.max(0, w.along - 8)), p1 = pointAt(Math.min(w.along + 8, pathIndex().total)); if (geoDist(Number(p0[0]), Number(p0[1]), Number(p1[0]), Number(p1[1])) > 3) to = geoBearing(Number(p0[0]), Number(p0[1]), Number(p1[0]), Number(p1[1])); }
+  return Math.abs((moveDir - to + 540) % 360 - 180) > BACK_DEG;
 }
 function startTracking() {
   if (watchId != null || !navigator.geolocation) return;
@@ -3397,7 +3408,7 @@ function liveGuide() {
   if (veryBlur) { /* 남은 거리도 못 믿어서 그대로 둬요 */ }
   else if (bt) { put("bnDist", bt.dist); put("bnAct", bt.act); put("bnMark", bt.mark); }
   else put("bnDist", distText(dWay));
-  if (!veryBlur) { drawRemain(dWay); walkLeftM = dWay; }
+  if (!veryBlur) drawRemain(dWay);
   const end = cur.path[cur.path.length - 1];
   if (!veryBlur) arriveNotice(onPath ? Math.max(0, pathIndex().total - w.along) : end ? geoDist(lastPos.lng, lastPos.lat, Number(end[0]), Number(end[1])) : null);
   if (blur) {
@@ -3407,10 +3418,11 @@ function liveGuide() {
   }
   const side = w ? w.side : (cur.path.length > 1 ? distToPath(lastPos.lng, lastPos.lat) : 0);
   const off = posAcc != null && posAcc <= 40 && cur.path.length > 1 && side > 35;
-  const rel = heading == null ? null : (geoBearing(lastPos.lng, lastPos.lat, Number(aim[0]), Number(aim[1])) - heading + 360) % 360;
+  const head = cmpShaky ? null : heading;   // 나침반이 부정확하면 방향을 말하지 않아요
+  const rel = head == null ? null : (geoBearing(lastPos.lng, lastPos.lat, Number(aim[0]), Number(aim[1])) - heading + 360) % 360;
   // 모퉁이 앞(12-15 모의 테스트): 화살표는 25m 앞을 가리켜서 꺾기 10m쯤 전부터 어긋나요. 지금 걷는 길 방향(8m 앞)과 맞으면 맞게 가는 거예요.
   let alongOk = false;
-  if (onPath && heading != null) {
+  if (onPath && head != null) {
     // 8m 앞 방향, 또는 지금 밟고 있는 길(앞뒤 2m) 방향. 모퉁이 바로 앞 몇 m에서는 앞쪽만 보면 벌써 꺾인 방향이라 빨강이 떴어요.
     alongOk = [[w.along, w.along + 8], [Math.max(0, w.along - 2), w.along + 2]].some(([a, b]) => {
       const p0 = pointAt(a), p1 = pointAt(Math.min(b, pathIndex().total));
@@ -3423,7 +3435,7 @@ function liveGuide() {
     atEnd = cur.i === cur.steps.length - 1 && d < 15,   // 목적지 바로 옆: 위치가 조금만 흔들려도 방향이 뒤집혀서 방향 경고를 안 해요
     wrong = rel != null && rel > 60 && rel < 300 && !alongOk && !moveOk && !atEnd;
   // 빨강은 3초 넘게 계속 틀릴 때만(휴대폰을 잠깐 옆으로 들거나 위치가 튈 때는 참아요)
-  const bad = off || wrong;
+  const bad = off || (wrong && movingBack(w, aim));
   if (!bad) badSince = 0; else if (!badSince) { badSince = Date.now(); setTimeout(liveGuide, WARN_MS + 100); }
   const red = bad && Date.now() - badSince >= WARN_MS, offShown = off && red;
   if (offShown && !wasOff && navigator.vibrate) navigator.vibrate([200, 100, 200]);
@@ -3433,10 +3445,10 @@ function liveGuide() {
     track("guide_warn", { extra: { why: off ? "off" : "wrong", acc: posAcc != null ? Math.round(posAcc) : null, side: Math.round(side), rel: rel != null ? Math.round(rel) : null, step: cur.i + 1, of: cur.steps.length } });
   }
   wasRed = red;
-  if (heading == null) {
+  if (head == null) {
     c.textContent = (bt && bt.icon) || ARROWS[s.turn] || "↑"; clearRot(c);
-    bn.className = "banner" + (offShown ? " off" : "");
-    live.textContent = offShown ? "⚠ 길에서 벗어났어요" : (compassOn ? "" : "🧭 나침반을 켜면 방향을 알려 드려요");
+    bn.className = "banner" + (offShown ? " off" : cmpShaky && moveOk ? " ok" : "");
+    live.textContent = offShown ? "⚠ 길에서 벗어났어요" : cmpShaky ? (moveOk ? "✔ 방향이 맞아요" : "🧭 나침반이 흔들려요. 지도의 길을 따라가세요") : (compassOn ? "" : "🧭 나침반을 켜면 방향을 알려 드려요");
     return;
   }
   c.textContent = "↑";
@@ -3448,7 +3460,7 @@ function liveGuide() {
   } else if (moveOk && !aimOk) clearRot(c);   // 걷는 방향을 믿을 때: 화살표는 위(그대로 가세요)
   else setRot(c, rel);
   bn.className = "banner" + (red ? " off" : ok ? " ok" : "");
-  live.textContent = offShown ? "⚠ 길에서 벗어났어요. 화살표 쪽으로 가세요" : atEnd && !aimOk ? "거의 다 왔어요. 주변을 살펴보세요" : aimOk ? "✔ 방향이 맞아요" : ok ? !bend || bt && bt.dist === "지금" ? "✔ 방향이 맞아요" : `✔ 방향이 맞아요 · 곧 ${bend === "right" ? "오른쪽" : "왼쪽"}으로 ${turnHere === bend ? "돌아요" : "굽어요"}` : (rel < 180 ? "↻ 오른쪽으로 돌아 주세요" : "↺ 왼쪽으로 돌아 주세요");
+  live.textContent = offShown ? "⚠ 길에서 벗어났어요. 화살표 쪽으로 가세요" : atEnd && !aimOk ? "거의 다 왔어요. 주변을 살펴보세요" : aimOk ? "✔ 방향이 맞아요" : ok ? !bend || bt && bt.dist === "지금" ? "✔ 방향이 맞아요" : `✔ 방향이 맞아요 · 곧 ${bend === "right" ? "오른쪽" : "왼쪽"}으로 ${turnHere === bend ? "돌아요" : "굽어요"}` : !red ? "화살표 쪽으로 가 보세요" : "⚠ 반대로 가고 있어요. 화살표 쪽으로 가세요";   // 왼쪽·오른쪽이라고 하면 큰 글(다음에 돌 곳)과 엇갈려요(12-24)
 }
 
 /* 출발 방향 모달 */
@@ -3464,17 +3476,18 @@ function openStartModal() {
 }
 const CMP_WAIT = 3000;
 function paintStart() {
-  const st = cur.bearing == null ? "none" : heading != null ? "find" : compassAsking || cmpNeedsAsk() ? "ask" : cmpDenied || cmpLate || !compassOn ? "none" : "find";
+  const st = cur.bearing == null || cmpShaky ? "none" : heading != null ? "find" : compassAsking || cmpNeedsAsk() ? "ask" : cmpDenied || cmpLate || !compassOn ? "none" : "find";
   $("dirTitle").textContent = st === "none" ? "지도를 보고 출발해 주세요" : "출발 방향을 맞춰 주세요";
   $("dirArrow").hidden = st !== "find"; $("cmpIc").hidden = st === "find"; $("cmpOn").hidden = st !== "ask"; $("dirText").hidden = st === "none"; $("dirSub").hidden = st !== "none";
   $("dirText").textContent = st === "ask" ? "나침반을 켜면 어느 쪽인지 알려 드려요" : "방향을 찾는 중…";
-  $("dirSub").textContent = cur.bearing == null && heading != null ? "지도의 길을 따라가시면 돼요" : "이 휴대폰은 나침반이 안 돼서 방향을 알려 드릴 수 없어요";
+  $("dirSub").textContent = cmpShaky ? "나침반이 흔들려서 방향을 알려 드릴 수 없어요. 지도의 길을 따라가세요" : cur.bearing == null && heading != null ? "지도의 길을 따라가시면 돼요" : "이 휴대폰은 나침반이 안 돼서 방향을 알려 드릴 수 없어요";
   $("goBtn").textContent = st === "ask" ? "지도 보고 갈게요" : "출발하기"; $("goBtn").className = st === "ask" ? "btn-ask" : "btn-main";
 }
 $("cmpOn").onclick = async () => { track("compass_on"); cmpLate = false; await startCompass(); if (modalOpen) { paintStart(); drawDir(); } };
 function drawDir() {
   if (!modalOpen || cur.bearing == null || heading == null) return;
-  if ($("dirArrow").hidden) paintStart();   // 늦게라도 방향이 오면 화살표로
+  if ($("dirArrow").hidden !== cmpShaky) paintStart();
+  if (cmpShaky) return;   // 늦게라도 방향이 오면 화살표로
   const rel = (cur.bearing - heading + 360) % 360;
   setRot($("dirArrow"), rel);
   const ok = rel < 25 || rel > 335;
@@ -3484,8 +3497,11 @@ function drawDir() {
 $("goBtn").onclick = () => { modalOpen = false; $("startModal").hidden = true; lastAdvance = Date.now(); if (soundOn()) speak(); };
 
 /* 나침반 */
+/* 나침반 오차(12-24): 아이폰은 몇 도쯤 틀릴 수 있는지 알려 줘요(모르면 -1). 45°를 넘으면 못 믿고, 35° 안으로 오면 다시 믿어요 */
+let cmpShaky = false;
 function onOrient(e) {
-  let h = null;
+  let h = null; const er = e.webkitCompassAccuracy;
+  if (typeof er === "number") cmpShaky = er < 0 || er > (cmpShaky ? 35 : 45);
   if (typeof e.webkitCompassHeading === "number") h = e.webkitCompassHeading;   // 아이폰
   else if (e.absolute && typeof e.alpha === "number") h = 360 - e.alpha;       // 안드로이드
   if (h == null) return;
