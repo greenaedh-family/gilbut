@@ -1335,7 +1335,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-24.37";
+const APP_VER = "2026-12-24.38";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1345,10 +1345,32 @@ function newTrip() { tripId = rid(); tripRouted = false; tripDest = ""; }
 function track(type, d) {
   if (!API_BASE || SIM) return;   // 모의 현장 테스트는 이용 기록을 안 보내요
   try {
-    const id = rid();
-    fetch(`${API_BASE}/event`, { method: "POST", body: JSON.stringify({ type, id, v: APP_VER, trip_id: tripId, ...d }), headers: { "Content-Type": "text/plain" }, keepalive: true }).catch(() => {});
+    const id = rid(); keepOpen();
+    fetch(`${API_BASE}/event`, { method: "POST", body: JSON.stringify({ type, id, v: APP_VER, trip_id: tripId, open_id: openRun.id, ...d }), headers: { "Content-Type": "text/plain" }, keepalive: true }).catch(() => {});
   } catch (e) {}
 }
+/* 이용 번호(12-24): 앱을 한 번 연 동안만 쓰는 무작위 번호. 이 창에만 두어서 닫으면 사라지고, 사람을 이어 볼 수 없어요.
+   새로고침은 같은 이용, 30분 넘게 떠났다 돌아오면 새 이용(안내 중이면 그대로) */
+const OPEN_GAP = 30 * 60000;
+const openRun = { id: null, at: 0, left: "", once: {} };
+function keepOpen() { openRun.at = Date.now(); try { sessionStorage.setItem("open", JSON.stringify({ id: openRun.id, at: openRun.at })); } catch (e) {} }
+function startOpen(back) {
+  if (!API_BASE || SIM) return;
+  let o = null; try { o = back ? openRun : JSON.parse(sessionStorage.getItem("open") || "null"); } catch (e) {}
+  if (o && o.id && (Date.now() - o.at < OPEN_GAP || (back && guiding))) { openRun.id = o.id; keepOpen(); return; }
+  Object.assign(openRun, { id: rid(), left: "", once: {} }); track("app_open");
+}
+function trackOnce(k, max, type, d) { const n = openRun.once[k] || 0; if (n >= max) return; openRun.once[k] = n + 1; track(type, d); }   // 이용 한 번에 max번까지
+function screenNow() {   // 지금 보는 화면 이름(장소 이름은 넣지 않아요)
+  const id = (document.querySelector(".screen.on") || {}).id || "home";
+  return id === "picker" && pickMode === "map" ? "map" : id !== "preview" ? id : loadSt === "fail" ? "failed" : loadSt ? "finding" : "preview";
+}
+function trackLeave() { if (!API_BASE || SIM || !openRun.id) return; const s = screenNow(); if (s === openRun.left) { keepOpen(); return; } openRun.left = s; track("leave", { extra: { s } }); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) trackLeave(); else if (openRun.id) startOpen(true); });
+window.addEventListener("pagehide", trackLeave);
+function trackError(m) { m = String(m || "").replace(/\d+\.\d+/g, "#").slice(0, 40); if (m && !/^Script error/.test(m)) trackOnce("err", 3, "app_error", { err_code: m }); }   // 좌표처럼 생긴 숫자는 지워요
+window.addEventListener("error", e => trackError(e.message));
+window.addEventListener("unhandledrejection", e => trackError(e.reason && e.reason.message));
 // 출발·도착을 어떻게 골랐는지, 그리고 '직접 입력한 말'(검색했을 때만)
 function srcOf(p) { return !p ? null : p.here ? "here" : (p.src || "other"); }
 function typedOf(p) { return p && !p.here && p.src === "search" ? (p.q || null) : null; }
@@ -1461,11 +1483,12 @@ function drawLocAsk() {
     : ios ? "<b>'Safari' 앱이 사용자의 위치를<br>사용하도록 허용하겠습니까?</b><span>한 번 허용</span><span class=\"yes\">앱을 사용하는 동안 허용</span><span>허용 안 함</span>"
     : "<b>내 위치를 사용하려고 해요</b><div><span>차단</span><span class=\"yes\">허용</span></div>";
 }
+function trackLoc(e) { const k = e && e.code === 1 ? "denied" : "nofix"; trackOnce("loc_" + k, 1, "loc_fail", { err_code: k }); }
 function getPosition() {
   return new Promise((ok, fail) => navigator.geolocation
     ? navigator.geolocation.getCurrentPosition(
         p => { lastPos = { lat: p.coords.latitude, lng: p.coords.longitude }; posAcc = p.coords.accuracy; answered(); ok(lastPos); },
-        e => answered() || fail(Object.assign(new Error(posErrorText(e && e.code)), { pos: (e && e.code) || 2 })),
+        e => trackLoc(e) || answered() || fail(Object.assign(new Error(posErrorText(e && e.code)), { pos: (e && e.code) || 2 })),
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 })
     : fail(new Error("이 휴대폰에서는 위치를 쓸 수 없어요.")));
 }
@@ -1644,6 +1667,7 @@ function mapItem() {
   const it = itemEl(pin, "지도에서 찾기", "이름을 모를 때 지도에서 찾아요", openMapPick); it.classList.add("mapitem"); return it;
 }
 async function openMapPick() {
+  track("map_find");
   hideMicHint(); $("pickInput").blur(); pickSel = null; pickMoved = false; $("pickList").hidden = true;
   $("pickTitle").textContent = (pickFor === "from" ? "출발지" : "도착지") + " · 지도에서 찾기";
   $("pickName").textContent = "아직 고르지 않았어요"; $("pickAddr").textContent = ""; $("pickLinks").hidden = true; $("pickCard").hidden = false;
@@ -2261,6 +2285,7 @@ async function goPreview(fixed, ri) {
   const my = ++routeSeq;   // 출발·도착을 또 바꾸면 이전 요청 결과는 버려요
   if (!tripId || (tripRouted && placeLabel(dest) !== tripDest)) newTrip();
   tripDest = placeLabel(dest);
+  if (ri == null && !keep) track("pick", { to_src: srcOf(dest) });
   show("preview");
   $("pvTo").textContent = placeLabel(dest);
   drawSound();
@@ -2276,7 +2301,7 @@ async function goPreview(fixed, ri) {
     cur = { from, to, steps: [], i: 0, bearing: null, path: [], minutes: null, meters: null, mode: planMode, routes: null, ri: 0 };
   } catch (e) { if (my === routeSeq) showFail(e, () => goPreview(fixed, ri)); return false; }
   // 40km 넘게 먼 곳이면 도시 안 길찾기 대신 '지역 간 이동' 계획(기차·고속버스)을 보여 줘요.
-  if (API_BASE && geoDist(Number(cur.from.x), Number(cur.from.y), Number(cur.to.x), Number(cur.to.y)) > FAR_M) { setLoad(""); showInter(my); return true; }
+  if (API_BASE && geoDist(Number(cur.from.x), Number(cur.from.y), Number(cur.to.x), Number(cur.to.y)) > FAR_M) { setLoad(""); showInter(my); track("route", { mode: "inter", result: "ok" }); return true; }
   // 걷기엔 먼 곳(직선 0.8km 넘음, 어르신 걸음으로 20분쯤)은 이번 길만 대중교통을 먼저 보여 줘요.
   // 저장된 선택(도보/대중교통)은 바꾸지 않고, 대중교통 길이 없으면 도보로 돌아가요.
   let auto = false;
@@ -2310,7 +2335,7 @@ function setLoad(st, why) {
   $("pvLoadT").textContent = st === "find" ? "길을 찾고 있어요" : st === "slow" ? "인터넷이 느린 것 같아요" : "길을 찾지 못했어요";
   $("pvLoadS").textContent = why || (st === "find" ? "잠시만 기다려 주세요" : "인터넷 상태를 확인해 주세요");
 }
-function findLoad(fn) { setLoad("find"); retryFn = fn; loadT = setTimeout(() => { if (loadSt === "find") setLoad("slow"); }, SLOW_MS()); }
+function findLoad(fn) { setLoad("find"); retryFn = fn; loadT = setTimeout(() => { if (loadSt === "find") { setLoad("slow"); track("find_slow", { mode: planMode }); } }, SLOW_MS()); }
 function showFail(e, fn) {
   if (!e || !e.retry) return clearPreview((e && e.message) || "길을 찾지 못했어요.");
   clearPreview(""); retryFn = fn; setLoad("fail", /^(off|nonet)$/.test(netState) ? "" : e.message);
@@ -3084,7 +3109,7 @@ async function setMapRot(on, quiet) {
   sizeRotBox(); applyRot();
   if (on && !quiet) toast(heading == null ? "방향을 찾으면 지도가 돌아가요." : "보는 방향으로 지도가 돌아요.");
 }
-$("rotBtn").onclick = () => setMapRot(!rotOn);
+$("rotBtn").onclick = () => { if (!rotOn) track("compass_on"); setMapRot(!rotOn); };
 window.addEventListener("resize", () => { if (rotOn) sizeRotBox(); });
 /* 지도를 손가락으로 볼 때 (기획서 §23)
    - 돌린 지도도 방향 그대로 끌기·두 손가락 크기 바꾸기(카카오맵처럼). 카카오 웹 지도는 돌릴 수 없어 길벗이 손가락 움직임을 돌려서 옮겨요.
@@ -3167,7 +3192,7 @@ function movingAlong(w) {
 function startTracking() {
   if (watchId != null || !navigator.geolocation) return;
   watchMs = Date.now(); posDenied = false;
-  watchId = navigator.geolocation.watchPosition(onFix, e => { if (e && e.code === 1) { posDenied = true; paintLocOff(); liveGuide(); } }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+  watchId = navigator.geolocation.watchPosition(onFix, e => { if (e && e.code === 1) { trackLoc(e); posDenied = true; paintLocOff(); liveGuide(); } }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
 }
 function stopTracking() { if (watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(watchId); watchId = null; stopArrival(); keepAwake(false); }
 /* 안내 중에는 화면이 꺼지지 않게 해요(지원하는 휴대폰만). */
@@ -3446,7 +3471,7 @@ function paintStart() {
   $("dirSub").textContent = cur.bearing == null && heading != null ? "지도의 길을 따라가시면 돼요" : "이 휴대폰은 나침반이 안 돼서 방향을 알려 드릴 수 없어요";
   $("goBtn").textContent = st === "ask" ? "지도 보고 갈게요" : "출발하기"; $("goBtn").className = st === "ask" ? "btn-ask" : "btn-main";
 }
-$("cmpOn").onclick = async () => { cmpLate = false; await startCompass(); if (modalOpen) { paintStart(); drawDir(); } };
+$("cmpOn").onclick = async () => { track("compass_on"); cmpLate = false; await startCompass(); if (modalOpen) { paintStart(); drawDir(); } };
 function drawDir() {
   if (!modalOpen || cur.bearing == null || heading == null) return;
   if ($("dirArrow").hidden) paintStart();   // 늦게라도 방향이 오면 화살표로
@@ -3982,6 +4007,7 @@ function openBus(s) {
 }
 function takeBus(no) {
   closeBus(); const s = cur.steps[cur.i]; if (!s || s.mode !== "bus") return;
+  track("bus_pick", { extra: { known: !!no } });
   busOn = { i: cur.i, no }; saveTrip("guide");
   if (no) $("bnArr").hidden = true; else toast("괜찮아요. 내릴 곳을 알려 드릴게요.");
   undo = { bus: true, to: cur.i, at: Date.now() }; setTimeout(askRide, UNDO_MS + 50);
@@ -4401,6 +4427,7 @@ document.querySelectorAll("#pickEx .chip").forEach(c => c.onclick = () => {
   $("pickInput").value = c.textContent; runSuggest(); track("example_chip", { q: c.textContent });
 });
 
+startOpen();   // 이용 기록: 앱을 열었어요
 start3d();   // 그림 문자 → 3D 아이콘
 planMode = load("mode", "walk") === "transit" && API_BASE ? "transit" : "walk";
 if (navigator.onLine === false) setNet("off");   // 처음 열 때부터 인터넷이 꺼져 있으면
