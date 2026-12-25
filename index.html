@@ -608,7 +608,8 @@
   .bus-nos button:active { background: var(--primary-soft); border-color: var(--primary); }
   .bus-nos i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 8px; vertical-align: 2px; }
   .st-note.warn { color: var(--danger); font-weight: 800; font-size: 18px; }
-  #guide.asking .st-note:not(.warn) { display: none; }   /* 버튼이 화면 밖으로 안 밀리게 */
+  .st-note.box { background: var(--primary-soft); color: var(--ink); font-size: 18px; padding: 10px 14px; border-radius: 12px; margin-top: 8px; }   /* 버스마다 정류장이 다를 때는 버튼이 있어도 보여요(정책서 04 ④-13) */
+  #guide.asking .st-note:not(.warn):not(.box) { display: none; }   /* 버튼이 화면 밖으로 안 밀리게 */
   #guide.asking .guide-map { min-height: 110px; }
   @media (max-height: 640px) {
     #guide.riding .banner, #guide.asking .banner { padding: 10px 14px; }
@@ -1365,7 +1366,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-25.44";
+const APP_VER = "2026-12-25.45";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -3038,7 +3039,7 @@ function startGuide(restored) {
   keepAwake(true);
   stopPvArr();
   if (API_BASE && cur.mode === "transit") startArrival();
-  drawGuideMap();
+  drawGuideMap(); busTick();
   if (!restored) { if (hold) modalOpen = false; else openStartModal(); } else if (API_BASE) openResume();
   paintLocOff();
   saveTrip("guide");
@@ -3881,6 +3882,7 @@ function fixStops(marks, len, n) {
 }
 function rideOf(s) {
   if (ride && ride.s === s) return ride;
+  const lo = loose(s);
   const P = s.path || [], cum = [0], stops = [0], n = Math.max(1, s.stopCount || 1);
   for (let i = 1; i < P.length; i++) {
     const m = geoDist(Number(P[i - 1][0]), Number(P[i - 1][1]), Number(P[i][0]), Number(P[i][1]));
@@ -3888,29 +3890,31 @@ function rideOf(s) {
   }
   const len = cum[cum.length - 1];
   stops.push(len);
-  ride = { s, cum, len, along: 0, fixAt: Date.now(), stops: Array.isArray(s.stopAt) && s.stopAt.length === n + 1 ? s.stopAt.map(v => v * len) : stops.length === n + 1 ? stops : (s.mode === "subway" && fixStops(stops.slice(1, -1), len, n)) || Array.from({ length: n + 1 }, (_, k) => len * k / n) };
+  ride = { s, cum, len, along: 0, fixAt: Date.now(), loose: lo, stops: lo ? [0, len] : Array.isArray(s.stopAt) && s.stopAt.length === n + 1 ? s.stopAt.map(v => v * len) : stops.length === n + 1 ? stops : (s.mode === "subway" && fixStops(stops.slice(1, -1), len, n)) || Array.from({ length: n + 1 }, (_, k) => len * k / n) };
   if (rideOn && cur.steps[rideOn.i] === s) { Object.assign(ride, { on: true, along: rideOn.along, fixAt: rideOn.at }); if (rideOn.no && !train) train = { i: rideOn.i, no: rideOn.no, made: 0 }; }
   return ride;
 }
+function nearOn(P, cum, from) {   // 길 선에서 내 위치와 가장 가까운 곳 { side: 떨어진 거리, along: 온 거리 }
+  const x = lastPos.lng, y = lastPos.lat, kx = Math.cos(y * Math.PI / 180) * 111320, ky = 110540;
+  let best = null;
+  for (let i = 1; i < P.length; i++) {
+    if (cum[i] < from) continue;   // 지나온 길은 다시 안 봐요(갔다가 되돌아오는 노선)
+    const ax = (P[i - 1][0] - x) * kx, ay = (P[i - 1][1] - y) * ky, dx = (P[i][0] - P[i - 1][0]) * kx, dy = (P[i][1] - P[i - 1][1]) * ky, L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0, side = Math.hypot(ax + t * dx, ay + t * dy);
+    if (!best || side < best.side - 5) best = { side, along: cum[i - 1] + t * (cum[i] - cum[i - 1]) };
+  }
+  return best;
+}
 // 위치를 노선 선에 비춰서 얼마나 왔는지 구해요. 노선에서 너무 멀면 null.
 function rideFix(r) {
+  if (r.loose) return looseFix(r);
   const P = r.s.path || [], s0 = r.s.mode === "subway", far = s0 ? 300 : RIDE_FAR_M;
   if (P.length < 2 || !lastPos || (posAcc != null && posAcc > far)) return null;
-  const x = lastPos.lng, y = lastPos.lat, kx = Math.cos(y * Math.PI / 180) * 111320, ky = 110540;
-  const find = from => {
-    let best = null;
-    for (let i = 1; i < P.length; i++) {
-      if (r.cum[i] < from) continue;   // 지나온 길은 다시 안 봐요(갔다가 되돌아오는 노선)
-      const ax = (P[i - 1][0] - x) * kx, ay = (P[i - 1][1] - y) * ky, dx = (P[i][0] - P[i - 1][0]) * kx, dy = (P[i][1] - P[i - 1][1]) * ky, L = dx * dx + dy * dy;
-      const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0, side = Math.hypot(ax + t * dx, ay + t * dy);
-      if (!best || side < best.side - 5) best = { side, along: r.cum[i - 1] + t * (r.cum[i] - r.cum[i - 1]) };
-    }
-    return best;
-  };
+  const x = lastPos.lng, y = lastPos.lat, find = from => nearOn(P, r.cum, from);
   let best = find(r.along - 50);
   if (!best || best.side > far) best = find(0);   // 위치가 앞으로 잘못 튀었던 경우: 처음부터 다시 맞춰요
   r.side = best ? best.side : null;
-  r.offAt = r.side > BUS_OFF_M ? r.offAt || Date.now() : 0;   // 200m 넘게 벗어나기 시작한 때(다른 버스 알림). side: 노선에서 떨어진 거리(정류장 패널이 써요)
+  r.offAt = r.side > (r.s.busRough ? BUS_ROUGH_M : BUS_OFF_M) ? r.offAt || Date.now() : 0;   // 200m 넘게 벗어나기 시작한 때(다른 버스 알림). side: 노선에서 떨어진 거리(정류장 패널이 써요)
   if (!best || best.side > far) return null;
   if (s0 && r.on) {   // 탄 뒤 땅속: 탄 역에 남아 있는 위치, 흐린데 짐작보다 한 정거장 넘게 뒤인 위치는 옛 위치로 보고 안 믿어요
     const g = subGuess(r.s, r), one = r.len / Math.max(1, r.stops.length - 1);
@@ -3927,7 +3931,7 @@ function rideFix(r) {
   return r.along;
 }
 // 내릴 곳이 몇 번째 뒤인지: 0 = 이번 정류장, 1 = 다음 정류장, 2 = 2정류장 뒤
-function stopsLeft(r, along = Math.max(r.along, r.floor || 0)) { return r.stops.length - 1 - Math.max(1, r.stops.filter(a => a < along - passOf(r.s)).length); }
+function stopsLeft(r, along = Math.max(r.along, r.floor || 0)) { return r.loose ? looseLeft(r) : r.stops.length - 1 - Math.max(1, r.stops.filter(a => a < along - passOf(r.s)).length); }
 const stopWord = s => s.mode === "subway" ? "역" : "정류장";
 const alightName = s => stName(s, s.alight);
 const ALIGHT_NOTE = "실제 안내와 다를 수 있으니 내릴 위치를 꼭 확인해 주세요";   // 내릴 때 알림 아래 글은 늘 이것 하나(12-24)
@@ -3941,7 +3945,7 @@ function nearEndNotice(s, r) {
 }
 function alightNotice(s, left) {
   if (left > 2 || [0, 1, 2].some(k => k < left && noticeDone.has(`alight${cur.i}-${k}`))) return;
-  const w = stopWord(s), t = [`내리실 ${w}이에요`, `다음 ${w}에서 내려요`, s.mode === "subway" ? "2정거장 뒤 내릴 차례예요" : "2정류장 뒤 내릴 차례예요"][left];
+  const w = stopWord(s), t = loose(s) ? looseBig(rideOf(s)) : [`내리실 ${w}이에요`, `다음 ${w}에서 내려요`, s.mode === "subway" ? "2정거장 뒤 내릴 차례예요" : "2정류장 뒤 내릴 차례예요"][left];
   showNotice(`alight${cur.i}-${left}`, { kind: s.mode, icon: "🔔", big: t, small: ALIGHT_NOTE });
 }
 /* 아직 안 탔을 때 위 칸(12-24): "버스 타기 / 370 · 721번 중 먼저 오는 버스". 고른 뒤에는 "370번 버스 / 출발하면…" */
@@ -3960,7 +3964,7 @@ function rideNow(s) {
   if (atBoard) {
     waitText(s);
     r.along = 0; r.fixAt = Date.now(); drawRemain(s.meters || r.len);
-    live.textContent = s.stopCount === 1 ? `타면 바로 다음 ${stopWord(s)}에서 내려요` : "";
+    live.textContent = s.stopCount === 1 && !r.loose ? `타면 바로 다음 ${stopWord(s)}에서 내려요` : "";
     return;
   }
   const a = rideFix(r);
@@ -3969,7 +3973,7 @@ function rideNow(s) {
     if (subGuess(s, r)) { if (r.on || posAcc > VERY_BLUR_M) { rideByTime(); return; } }
     else if (r.on && r.along > 80) return;   // 30초까지는 방금 글 그대로
     const d = geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y));
-    drawRemain(s.meters ? s.meters * (1 - r.along / (r.len || 1)) : null);
+    drawRemain(r.loose && r.rem != null ? r.rem : s.meters ? s.meters * (1 - r.along / (r.len || 1)) : null);
     if (!r.on && r.along <= 80) waitText(s);
     live.textContent = r.along <= 80 && busTaken(s) ? "" : r.along > 80 ? `내릴 곳: ${alightName(s)} · 안내 방송을 들어 주세요` : inStation ? "" : `타는 곳(${stName(s, s.board)})까지 ${distText(d)}`;
     return;
@@ -3977,10 +3981,10 @@ function rideNow(s) {
   if (s.mode === "subway" && !r.on) keepRideOn(r);   // 노선을 따라 움직였으면 탄 거예요
   const sub = s.mode === "subway" && r.on, left = stopsLeft(r, sub ? shownAlong(r) : r.along);
   $("bnArr").hidden = true;   // 탔으면 도착 정보는 필요 없어요
-  $("bnDist").textContent = left === 0 ? `이번 ${stopWord(s)}` : left === 1 ? `다음 ${stopWord(s)}` : `${left}${s.mode === "subway" ? "정거장" : "정류장"} 뒤`;   // 알림 창과 같은 말로
+  $("bnDist").textContent = r.loose ? looseBig(r) : left === 0 ? `이번 ${stopWord(s)}` : left === 1 ? `다음 ${stopWord(s)}` : `${left}${s.mode === "subway" ? "정거장" : "정류장"} 뒤`;   // 알림 창과 같은 말로
   $("bnAct").textContent = `${alightName(s)}에서 내리기`;
-  drawRemain((s.meters || r.len) * (1 - a / (r.len || 1)));
-  live.textContent = left === 0 ? `🔔 내리실 ${stopWord(s)}이에요` : left === 1 ? `🔔 다음 ${stopWord(s)}에서 내려요` : "내릴 때가 되면 알려 드려요";
+  drawRemain(r.loose && r.rem != null ? r.rem : (s.meters || r.len) * (1 - a / (r.len || 1)));
+  live.textContent = r.loose && left < 2 ? `🔔 ${looseBig(r)}` : left === 0 ? `🔔 내리실 ${stopWord(s)}이에요` : left === 1 ? `🔔 다음 ${stopWord(s)}에서 내려요` : "내릴 때가 되면 알려 드려요";
   alightNotice(s, left === 0 && sub && stopsLeft(r, r.along) > 0 ? 1 : left);   // 짐작한 자리로는 '내리실 역이에요'라고 안 해요
 }
 // 지하철: 위치가 30초 넘게 끊기면 마지막으로 잡힌 자리부터 시간으로 짐작해요.
@@ -4010,12 +4014,13 @@ setInterval(rideByTime, 5000);
 const BUS_OFF_M = 200, BUS_OFF_MS = 30000;
 const STOPS_NOTE = "안내 방송도 꼭 들어 주세요", GUESS_NOTE = "땅속에서는 짐작으로 알려 드려요. 안내 방송도 꼭 들어 주세요";
 let stopsAutoFor = null, stopsFor = null, stopsOpen = false, stopsPast = false, stopsHold = 0, stopsSig = "";
-const stopNames = s => Array.isArray(s.stops) && s.stops.length === (s.stopCount || 0) + 1 ? s.stops : null;
+const stopNames = s => loose(s) ? [s.board, s.alight] : Array.isArray(s.stops) && s.stops.length === (s.stopCount || 0) + 1 ? s.stops : null;
 function stopsState(s) {
   const r = rideOf(s), n = r.stops.length - 1, lost = (Date.now() - r.fixAt) / 1000, far = 80;
   // k: 목록에서 다음에 올 정류장, on: 바로 앞 정류장(k-1)에 서 있음, cur: '이번 정류장'(서 있으면 그곳, 아니면 다가가는 곳)
   // 서 있음 = 정류장 앞뒤 passOf(지하철 150m, 버스 30m) 안. 내릴 곳에 서 있으면 내릴 곳을 다가가는 곳으로 둬요.
   const at = along => {
+    if (r.loose) return { k: 1, on: false, cur: 1 };   // 어느 정류장을 지나는지 몰라요
     const j = r.stops.findIndex(a => Math.abs(along - a) <= passOf(s));
     if (j >= 0 && j < n) return { k: j + 1, on: true, cur: j };
     const k = j === n ? n : n - stopsLeft(r, along);
@@ -4045,19 +4050,20 @@ function paintStops() {
     $("stList").innerHTML = "";
     box.hidden = false; $("guide").classList.add("riding");
     $("stRoute").textContent = `${stName(s, s.board)} → ${alightName(s)}`;
-    $("stAll").hidden = !names;
+    $("stAll").hidden = !names || loose(s);
     setTimeout(relayoutGuide, 0);
-    if (names) hintStops(s);
+    if (busMany(s) && !s.busAsk) setTimeout(busTick, 0);
+    if (names && !loose(s)) hintStops(s);
   }
   const nm = k => names ? stName(s, names[k]) : k === x.n ? alightName(s) : k === 1 && s.next ? stName(s, s.next) : "";
-  const last = x.st !== "guess" && x.cur === x.n && x.cur > 0, now = $("stNow");
+  const lo = loose(s), last = lo ? x.st !== "wait" && stopsLeft(rideOf(s)) === 0 : x.st !== "guess" && x.cur === x.n && x.cur > 0, now = $("stNow");
   now.textContent = x.st === "wait" ? `타는 곳: ${stName(s, s.board)}`
     : x.end ? `곧 내릴 역이에요 (짐작)`
-    : !nm(x.cur) ? `내릴 곳: ${alightName(s)}`
+    : lo || !nm(x.cur) ? `내릴 곳: ${alightName(s)}`
     : `이번 ${w}: ${nm(x.cur)}` + (last ? " (내려요)" : x.st === "guess" ? " (짐작)" : x.st === "train" ? " (열차 위치)" : x.st === "lost" ? " (확인 중)" : "");
   now.classList.toggle("last", last);
-  $("stNote").textContent = x.st === "off" ? s.mode === "bus" ? "⚠ 버스가 다른 길로 가고 있어요. 번호를 확인해 주세요. 맞으면 그대로 타고 계세요." : "⚠ 노선에서 멀어졌어요. 열차 방향이 맞는지 확인해 주세요." : x.st === "guess" ? GUESS_NOTE : STOPS_NOTE;
-  $("stNote").classList.toggle("warn", x.st === "off");
+  $("stNote").textContent = x.st === "off" ? s.mode === "bus" ? "⚠ 버스가 다른 길로 가고 있어요. 번호를 확인해 주세요. 맞으면 그대로 타고 계세요." : "⚠ 노선에서 멀어졌어요. 열차 방향이 맞는지 확인해 주세요." : x.st === "guess" ? GUESS_NOTE : lo ? looseNote(s, x) : STOPS_NOTE;
+  $("stNote").classList.toggle("warn", x.st === "off"); $("stNote").classList.toggle("box", lo && x.st !== "off");
   paintOnboard(s, x, names);
   if (stopsOpen && names) drawStops(s, names, x);
 }
@@ -4069,7 +4075,7 @@ function paintOnboard(s, x, names) {
   const g = subGuess(s, r), along = g ? g.along : Math.max(r.along, r.floor || 0), k = Math.min(1, Math.max(0, along / (r.len || 1)));
   const min = s.minutes ? Math.max(1, Math.round(g ? g.min : s.minutes * (1 - k))) : null;
   // 두 줄(12-24): "2정류장 뒤 내리기" / "왕십리역 · 370번 버스"
-  const d0 = $("bnDist").textContent, d = /(타기|버스)$/.test(d0) ? `${s.stopCount}${s.mode === "subway" ? "정거장" : "정류장"} 뒤` : d0, a = d === "곧 내려요" ? d : /^(이번|다음)/.test(d) ? d + "에서 내리기" : (/뒤$/.test(d) ? d : d + " 뒤") + " 내리기";
+  const d0 = $("bnDist").textContent, d = /(타기|버스)$/.test(d0) ? r.loose ? looseBig(r) : `${s.stopCount}${s.mode === "subway" ? "정거장" : "정류장"} 뒤` : d0, a = /내려요$/.test(d) ? d : /^(이번|다음)/.test(d) ? d + "에서 내리기" : (/뒤$/.test(d) ? d : d + " 뒤") + " 내리기";
   const b = `${alightName(s)} · ${s.mode === "subway" ? s.line : busNo(s) ? busNo(s) + "번 버스" : busNos(s).length === 1 ? busNos(s)[0] + "번 버스" : "버스"}`;
   if ($("bnOneT").textContent !== a) $("bnOneT").textContent = a; if ($("bnOneS").textContent !== b) $("bnOneS").textContent = b;
   $("bnProgA").textContent = stName(s, s.board); $("bnProgB").textContent = alightName(s) + (min ? ` · 약 ${min}분` : "");
@@ -4237,7 +4243,7 @@ function takeBus(no) {
   busOn = { i: cur.i, no }; saveTrip("guide");
   if (no) $("bnArr").hidden = true; else toast("괜찮아요. 내릴 곳을 알려 드릴게요.");
   undo = { bus: true, to: cur.i, at: Date.now() }; setTimeout(askRide, UNDO_MS + 50);
-  liveGuide(); paintStops(); askRide();
+  fitBus(s); loadBus(s); liveGuide(); paintStops(); askRide();
 }
 $("busIdk").onclick = () => takeBus(null);
 $("busModal").onclick = e => { if (e.target === $("busModal")) closeBus(); };
@@ -4274,7 +4280,7 @@ function keepUndo(from, was) {   // 누른 뒤 10초 동안 되돌릴 수 있게
 function goBack() {
   const u = undo; if (!u || Date.now() - u.at < UNDO_GUARD_MS) return;   // 두 번 빨리 누른 것은 무시
   if (u.bus) {   // 버스가 2대 이상이면 번호를 다시 고르는 창으로(12-24)
-    const s = cur.steps[cur.i]; undo = null; busOn = null; saveTrip("guide"); if (arrTimer) startArrival(); liveGuide(); paintStops(); askRide();
+    const s = cur.steps[cur.i]; undo = null; busOn = null; fitBus(s); saveTrip("guide"); if (arrTimer) startArrival(); liveGuide(); paintStops(); askRide();
     if (s && s.mode === "bus" && busNos(s).length > 1) openBus(s); return;
   }
   undo = null; train = null; manualAt = Date.now(); hideNotice();
@@ -4381,6 +4387,7 @@ function nextOff() {   // 타고 가는 중이면 다음 정류장, 아니면 nu
   const s = cur.steps[cur.i]; if (!s || !isRide(s) || (s.path || []).length < 2) return null;
   const r = rideOf(s), x = stopsState(s);
   if (x.st === "wait" || x.st === "off" || !(r.on || r.along > 80)) return null;
+  if (r.loose) return looseNext(s, r);
   const names = stopNames(s), a = r.stops[x.k]; let i = 1; while (i < s.path.length - 1 && r.cum[i] < a) i++;
   const L = r.cum[i] - r.cum[i - 1], k = L ? Math.max(0, Math.min(1, (a - r.cum[i - 1]) / L)) : 0, [p, q] = [s.path[i - 1], s.path[i]].map(v => v.map(Number));
   return { name: names ? stName(s, names[x.k]) : x.k === x.n ? alightName(s) : "", word: stopWord(s), x: p[0] + (q[0] - p[0]) * k, y: p[1] + (q[1] - p[1]) * k, turn: s.turn };
@@ -4440,6 +4447,103 @@ $("endBtn").onclick = () => { $("endModal").hidden = false; };
 $("endNo").onclick = () => { $("endModal").hidden = true; };
 $("endYes").onclick = () => { $("endModal").hidden = true; endTrip(); };
 $("endModal").onclick = e => { if (e.target === $("endModal")) $("endModal").hidden = true; };
+/* ===== 탄 버스의 정류장 (정책서 04 ④-13, 12-25 사용자와 정함) =====
+   카카오는 같이 탈 수 있는 버스를 묶어 정류장 목록을 하나만 줘요. 중간 길이 다른 버스가 섞이면 틀린 정류장이 나와서,
+   서버(/bus-stops)에서 버스마다 받아요. 번호를 고르면 그 버스의 정류장과 길로 바꾸고, 정류장이 다른 것이 확인됐는데 번호를 모르면(loose) 타는 곳·내리는 곳과 남은 거리만 보여 줘요. 확인되지 않으면 카카오 목록 그대로예요. */
+const BUS_SOON_M = 500, BUS_HERE_M = 200, BUS_ROUGH_M = 500, BUS_AGAIN_MS = 30000, BUS_TRIES = 3, BUS_ONCE = 10;
+const busMany = s => !!API_BASE && s.mode === "bus" && busNos(s).length > 1;
+const loose = s => busMany(s) && !s.busSame && !s.busAs && busDiff(s);   // 어느 정류장을 지나는지 모름
+/* 다른 것이 확인됨: 받은 버스끼리, 일부만 받았으면 카카오 목록과도 중간 정류장의 수나 이름이 달라요. 괄호·띄어쓰기·점은 빼고 견줘요 */
+const midStops = L => JSON.stringify(L.slice(1, -1).map(n => String(n).replace(/\([^)]*\)/g, "").replace(/[\s.,·]/g, "")));
+function busDiff(s) {
+  if (!s.buses) return false;
+  if (s.busCmp && s.busCmp.of === s.buses) return s.busCmp.diff;
+  const L = busNos(s).map(n => s.buses[n]).filter(Boolean).map(b => b.stops), base = s.busBase || s;
+  if (L.length && L.length < busNos(s).length && Array.isArray(base.stops) && base.stops.length === (base.stopCount || 0) + 1) L.push(base.stops);
+  s.busCmp = { of: s.buses, diff: L.some(b => midStops(b) !== midStops(L[0])) };
+  return s.busCmp.diff;
+}
+function measure(P) { const c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + geoDist(Number(P[i - 1][0]), Number(P[i - 1][1]), Number(P[i][0]), Number(P[i][1]))); return c; }
+async function loadBus(s) {
+  const no = busNo(s), all = busNos(s), want = all.filter(n => !(s.buses || {})[n]);
+  if (s.busAsk === "load" || !want.length || (s.busTry || 0) >= BUS_TRIES || (s.busAt && Date.now() - s.busAt < BUS_AGAIN_MS)) return;
+  const P = s.path || [], e = P[P.length - 1]; if (!e) return;
+  s.busAsk = "load"; s.busAt = Date.now(); s.busTry = (s.busTry || 0) + 1;
+  // 다시 받을 때는 고른 번호부터(한 번에 10대까지만 받아요). 남는 자리에는 이미 아는 버스를 넣어 같은지 견줘요
+  let lines = no && want.includes(no) ? [no, ...want.filter(n => n !== no)] : want;
+  if (lines.length < BUS_ONCE) lines = [...lines, ...all.filter(n => !want.includes(n))].slice(0, BUS_ONCE);
+  try {
+    const res = await fetch(`${API_BASE}/bus-stops?${new URLSearchParams({ x: s.x, y: s.y, ax: e[0], ay: e[1], lines: lines.join(",") })}`), d = res.ok ? await res.json() : {};
+    const twin = d.same && lines.map(n => (s.buses || {})[n]).find(Boolean);   // 모두 같으면 서버가 정류장을 안 보내요
+    if (d.same && lines.length === all.length) s.busSame = true;
+    s.buses = { ...s.buses, ...(twin ? Object.fromEntries(lines.map(n => [n, twin])) : d.buses) }; s.busAsk = s.busSame || busNos(s).every(n => s.buses[n]) ? "ok" : "miss";
+  } catch (e) { s.busAsk = "miss"; }
+  fitBus(s, true);
+}
+/* 고른 번호에 맞춰 이 단계의 정류장과 길을 바꿔요. 되돌리면 카카오가 준 것으로 */
+function fitBus(s, now) {
+  if (!busMany(s)) return;
+  const no = busNo(s), b = !s.busSame && no && (s.buses || {})[no], was = loose(s);
+  if ((s.busAs || null) !== (b ? no : null)) {
+    s.busBase = s.busBase || { path: s.path, stops: s.stops, stopCount: s.stopCount, stopAt: s.stopAt, next: s.next, meters: s.meters, busRough: false };
+    Object.assign(s, b ? { path: b.path, stops: b.stops, stopCount: b.stops.length - 1, stopAt: b.stopAt, next: b.stops[1], meters: b.rough ? s.busBase.meters : Math.round(measure(b.path).pop()), busRough: !!b.rough } : s.busBase);
+    s.busAs = b ? no : null; now = true;
+    if (guiding && cur.steps.includes(s)) drawGuideMap();
+  } else if (!now || (was === loose(s) && ride && ride.s === s && !!ride.loose === loose(s))) { if (now && stopsFor === s) paintStops(); return; }
+  if (ride && ride.s === s) { const r = ride; ride = null; rideOf(s); if (r.along > 80) ride.fixAt = r.fixAt; }
+  if (stopsFor === s) stopsFor = null;
+  if (guiding && cur.steps[cur.i] === s) { if (lastPos) liveGuide(); else paintStops(); askRide(); }
+}
+// 지금 탈 버스와 다음에 탈 버스의 정류장을 미리 받아요
+function busTick() {
+  if (!guiding || !API_BASE) return;
+  cur.steps.forEach((s, i) => { if (i >= cur.i && busMany(s) && !s.busSame) { fitBus(s); if (i <= cur.i + 2) loadBus(s); } });
+}
+setInterval(busTick, 5000);
+/* 번호를 모를 때: 탈 수 있는 버스들의 길 중 가장 가까운 것으로 남은 거리를 재요 */
+function busRoads(s) {
+  if (s.busRoads && s.busRoads.of === s.buses) return s.busRoads;
+  const L = busNos(s).map(n => (s.buses || {})[n]).filter(Boolean), all = L.length === busNos(s).length;
+  const base = s.busBase || s; if (!all) L.push({ path: base.path, stops: base.stops, stopAt: base.stopAt });
+  const out = L.map(b => { const cum = measure(b.path || []); return { ...b, cum, len: cum[cum.length - 1], along: 0 }; }).filter(b => b.len > 0);
+  out.all = all; out.of = s.buses; return s.busRoads = out;
+}
+function looseFix(r) {
+  const s = r.s, L = busRoads(s), e = (s.path || [])[(s.path || []).length - 1];
+  if (!lastPos || !e || (posAcc != null && posAcc > RIDE_FAR_M)) return null;
+  let best = null, off = L.length > 0;
+  L.forEach(b => {
+    let f = nearOn(b.path, b.cum, b.along - 50); if (!f || f.side > RIDE_FAR_M) f = nearOn(b.path, b.cum, 0);
+    if (f.side <= (b.rough ? BUS_ROUGH_M : BUS_OFF_M)) off = false;
+    if (f.side <= RIDE_FAR_M) b.along = f.along;
+    if (!best || f.side < best.side - 5) best = { ...f, b };
+  });
+  r.side = best ? best.side : null;
+  r.offAt = off && L.all ? r.offAt || Date.now() : 0;
+  if (best && best.side <= RIDE_FAR_M) { r.road = best.b; r.rem = best.b.len - best.along; r.along = best.along <= 80 ? best.along : Math.max(81, r.len * best.along / best.b.len); }
+  else {
+    r.road = null;
+    if (L.all || geoDist(lastPos.lng, lastPos.lat, Number(s.x), Number(s.y)) <= RIDE_FAR_M) return null;
+    // 길을 모르는 버스가 있어요: 내릴 곳까지 곧은 거리로
+    r.rem = geoDist(lastPos.lng, lastPos.lat, Number(e[0]), Number(e[1])); r.along = Math.max(81, r.len * (1 - r.rem / (geoDist(Number(s.x), Number(s.y), Number(e[0]), Number(e[1])) || 1)));
+  }
+  r.fixAt = Date.now(); return r.along;
+}
+const looseLeft = r => r.rem == null || r.rem > BUS_SOON_M ? 3 : r.rem > BUS_HERE_M ? 1 : 0;   // 0 이번에 내려요, 1 곧 내려요
+const looseBig = r => ["이번에 내려요", "곧 내려요"][looseLeft(r)] || `${distText(Math.max(10, Math.round((r.rem == null ? r.len : r.rem) / 10) * 10))} 뒤`;
+function looseNote(s, x) {
+  if (x.st !== "wait" || (busTaken(s) && !busNo(s))) return "내릴 곳에 가까워지면 알려 드릴게요.";
+  if (!busNo(s)) return "버스마다 지나는 정류장이 달라요. 타신 뒤 번호를 고르면 보여 드려요.";
+  return s.busAsk === "load" ? "지나는 정류장을 찾고 있어요" : "지나는 정류장은 지금 볼 수 없어요. 내릴 곳은 알려 드릴게요.";
+}
+function looseNext(s, r) {   // 경로 재탐색: 가장 가까운 버스 길에서 다음 정류장
+  const b = r.road; if (!b || !b.stops) return null;
+  const at = Array.isArray(b.stopAt) && b.stopAt.length === b.stops.length ? b.stopAt : b.stops.map((_, i) => i / (b.stops.length - 1)), k = at.findIndex(v => v * b.len > b.along + PASS_M);
+  if (k < 0) return null;
+  const a = at[k] * b.len; let i = 1; while (i < b.path.length - 1 && b.cum[i] < a) i++;
+  const L = b.cum[i] - b.cum[i - 1], f = L ? Math.max(0, Math.min(1, (a - b.cum[i - 1]) / L)) : 0, [p, q] = [b.path[i - 1], b.path[i]].map(v => v.map(Number));
+  return { name: stName(s, b.stops[k]), word: stopWord(s), x: p[0] + (q[0] - p[0]) * f, y: p[1] + (q[1] - p[1]) * f, turn: s.turn };
+}
 /* ===== 5. 도착 · 종료 ===== */
 function closeGuide() {   // 안내를 마칠 때 함께 정리할 것
   dropKeep(); stopVoice(); stopTracking(); clearTrip(); hideNotice(); modalOpen = false; clearAway();
