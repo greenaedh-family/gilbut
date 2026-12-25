@@ -1336,6 +1336,7 @@ function netErr(msg) { return Object.assign(new Error(msg), { retry: true }); }
 const turnFirst = t => String(t || "").replace(/^(\d+m) 가서 (.+?) ?(돌기|건너기)$/, (_, m, a, v) => `${a} ${v === "돌기" ? "돌아" : "건너"} ${m} 걷기`);
 // wait: 길 찾는 중 화면에서 부를 때. 20초에 멈추지 않고, 노란 띠도 안 띄워요
 async function api(path, params, wait) {
+  if (path === "/walk") params = { ...params, later: 1 };   // 길 먼저, 장소 이름은 askMarks로 뒤따라
   netBusy++; $("netBar").hidden = false;
   const slowT = setTimeout(() => { if (!netState && !wait) setNet("slow"); }, SLOW_MS());
   let stopT;
@@ -1366,7 +1367,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-25.45";
+const APP_VER = "2026-12-25.46";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -2472,12 +2473,13 @@ function useRoute(data) {
     li.innerHTML = `<i></i><div><div></div><small></small></div>`;
     li.querySelector("i").textContent = n + 1;
     li.querySelector("div div").textContent = s.text;
-    li.querySelector("small").textContent = s.landmark + (s.minutes ? ` · 약 ${s.minutes}분` : "") + (s.note ? ` · ⚠ ${s.note}` : "");
+    li.querySelector("small").textContent = stepSmall(s);
     $("pvSteps").appendChild(li);
   });
   $("startBtn").disabled = false;
   saveTrip("preview");
   drawPreviewMap();
+  askMarks(cur.steps);
 }
 // 걷는 단계 목록은 접어 두고 [길 자세히 보기]로 펴요(2026-12-16). 접으면 지도가 커져요.
 function foldSteps(on) {
@@ -3012,6 +3014,64 @@ setInterval(() => {   // 숫자만 지난 시간만큼 줄여요. 순서는 그�
   if ($("pvChoose").hidden || !$("preview").classList.contains("on") || cur.soonBusy || !soonAny() || Date.now() - soonTouch < SOON_CALM) return;
   const top = $("pvChoose").scrollTop; renderChoose(); $("pvChoose").scrollTop = top;
 }, 15000);
+/* ===== 꺾는 곳의 장소 이름 (정책서 03 ④-2d, 12-25 사용자와 정함) =====
+   길은 바로 보여 주고, 이름은 뒤따라 서버(/marks)에 3곳씩 물어봐요. 다 모으면 한 번에 채우고, 10초가 지나면 그때까지 온 것만 써요.
+   카카오에서 받은 이름은 휴대폰에도 서버에도 저장하지 않아요. s.say는 서버가 나눠 준 문장이에요(worker.js splitMark). */
+const MARK_ONCE = 3, MARK_LINES = 3, MARK_STOP_MS = 10000, MARK_FAR = 40;
+const CROSSING = /(교차로|사거리|오거리|삼거리|네거리|로터리)$/;
+// 순서(건물 → 가게 → 은행)마다 가까운 짝부터. 같은 이름은 길 전체에서 한 곳에서만(교차로는 그대로)
+function chooseMarks(T) {
+  const got = new Map(), used = new Set();
+  for (const k of ["b", "ok", "bank"]) T.flatMap(t => (t[k] || []).map(c => ({ t, c }))).sort((a, b) => a.c.d - b.c.d || a.t.i - b.t.i).forEach(({ t, c }) => { if (!got.has(t.i) && (!used.has(c.n) || CROSSING.test(c.n))) { got.set(t.i, c.n); used.add(c.n); } });
+  return got;
+}
+function joinMark(p, head, next) {
+  let body = p.pre + (p.to && p.fix ? p.to + "까지 " : p.to && next ? next + "까지 " : "") + p.rest;
+  if (head) body = body.replace(/^\S+(교차로|사거리|오거리|삼거리|네거리|로터리)에서\s+/, "");
+  return (head ? head + " 앞에서 " : "") + body;
+}
+async function askMarks(steps) {
+  if (!API_BASE || steps.asked) return;
+  const T = steps.map((s, i) => ({ s, i, ok: null })).filter(({ s }) => s.say && s.x != null && /^(left|right|cross)$/.test(s.turn) && s !== steps[0]);
+  if (!T.length) return;
+  steps.asked = true;
+  T.forEach(t => { const p = t.s.say, seed = d => [{ n: p.cur, d }]; t.b = p.seed === "b" ? seed(0) : []; t.bank = p.seed === "bank" ? seed(MARK_FAR) : []; });
+  let over = false, timer;
+  const ask = async (L, shop) => {
+    const packs = []; for (let k = 0; k < L.length; k += MARK_ONCE) packs.push(L.slice(k, k + MARK_ONCE));
+    const line = async () => {
+      while (packs.length && !over) {
+        const P = packs.shift();
+        try {
+          const res = await fetch(`${API_BASE}/marks?${new URLSearchParams({ pts: P.map(({ s }) => `${s.x},${s.y}`).join(";"), ...(shop ? { shop: 1 } : {}) })}`), d = res.ok ? await res.json() : {};
+          if (!over) (d.marks || []).forEach((m, n) => { const t = P[n]; t.b.push(...m.b); t.ok = m.ok; t.bank.push(...m.bank); t.got = true; });
+        } catch (e) {}   // 못 받으면 이름 없이 그대로
+      }
+    };
+    await Promise.all(Array.from({ length: MARK_LINES }, line));
+  };
+  const work = (async () => {
+    await ask(T.filter(t => !t.b.length || (!CROSSING.test(t.s.say.cur) && T.some(o => o !== t && o.s.say.cur === t.s.say.cur))));
+    // 건물 이름이 더 가까운 다른 곳에서 쓰여서 빠진 곳은 가게를 한 번 더 물어봐요
+    const got = chooseMarks(T), rest = T.filter(t => t.got && !t.ok && !got.has(t.i));
+    if (rest.length) await ask(rest, true);
+  })();
+  await Promise.race([work, new Promise(r => { timer = setTimeout(r, MARK_STOP_MS); })]);
+  over = true; clearTimeout(timer);
+  const pick = chooseMarks(T);
+  T.forEach(({ s, i }) => { s.landmark = joinMark(s.say, pick.get(i) || "", pick.get(i + 1)); });
+  steps.forEach((s, i) => { if (s.say && !T.some(t => t.s === s) && pick.has(i + 1)) s.landmark = joinMark(s.say, s.say.seed ? s.say.cur : "", pick.get(i + 1)); });
+  if (cur && cur.steps === steps) paintMarks();
+}
+// 화면에 보이는 글만 조용히 바꿔요. 소리는 다시 읽지 않아요
+const stepSmall = s => s.landmark + (s.minutes ? ` · 약 ${s.minutes}분` : "") + (s.note ? ` · ⚠ ${s.note}` : "");
+function paintMarks() {
+  if (cur.mode !== "transit") [...$("pvSteps").children].forEach((li, n) => { const el = li.querySelector("small"); if (el && cur.steps[n]) el.textContent = stepSmall(cur.steps[n]); });
+  if (!guiding || !$("guide").classList.contains("on")) return;
+  const s = cur.steps[cur.i]; if (!s || isRide(s)) return;
+  drawStepOnMap();
+  if (lastPos) liveGuide(); else { const bt = bannerText(s, null, s.meters || 0); if (bt) $("bnMark").textContent = bt.mark; }
+}
 /* ===== 4. 안내 중 ===== */
 function startGuide(restored) {
   const re = !restored && keep, off = re && re.off;   // 경로 재탐색으로 새 길을 골랐어요
@@ -3837,7 +3897,7 @@ $("askNo").onclick = async () => {
     if (!(d.steps || []).length || !(d.path || []).length) throw new Error();
     cur = { ...cur, from, mode: "walk", routes: null, ri: 0, steps: d.steps, path: d.path, i: 0, bearing: d.startBearing ?? null, minutes: d.totalMinutes, meters: d.totalMeters };
     resetNotices(); arriveSeen = false; follow = true;
-    drawGuideMap(); goStep(0);
+    drawGuideMap(); goStep(0); askMarks(cur.steps);
   } catch (e) { if (guiding && cur === was) { toast("길을 못 찾았어요. 도착 핀을 보고 가세요."); liveGuide(); } }
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden) markAway(); else backFromAway(); });
