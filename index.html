@@ -1365,7 +1365,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-25.43";
+const APP_VER = "2026-12-25.44";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -2749,7 +2749,7 @@ $("tabTransit").onclick = () => { if (planMode === "transit") return; planMode =
 async function drawPreviewMap() {
   if (!cur.path.length) { $("prevNote").textContent = API_BASE ? "이 길은 지도로 볼 수 없어요." : "연습 모드에서는 지도가 없어요."; $("prevNote").hidden = false; return; }
   const m = await ensureMap("prevMap", "prevNote", { x: cur.path[0][0], y: cur.path[0][1] });
-  if (!m) return;
+  if (!m || !cur.path.length) return;   // 지도를 불러오는 사이 [다른 경로]로 돌아갔으면 그릴 길이 없어요(v.44)
   prevObjs.forEach(o => o.setMap(null));
   prevObjs = drawRoute(m);
   const b = new kakao.maps.LatLngBounds();
@@ -4655,6 +4655,37 @@ function showTip(key, el, text) {
 function previewTip() { showTip("preview", document.querySelector("#preview .tabs-wrap"), "🚶 도보 · 🚌 대중교통을 눌러 바꿀 수 있어요. 길을 고른 뒤 [안내 시작]을 누르면 한 걸음씩 알려 드려요."); }
 $("tipX").onclick = () => { $("tip").hidden = true; };
 
+/* ===== 버튼 쓰임 기록(v.44, 정책서 00 ⑥) =====
+   정해 둔 버튼이 '눈에 보였는지'(이용 한 번에 버튼마다 1번)와 '눌렀는지'만 남겨요. 사용법 연습 중에는 세지 않아요. */
+const BTN_USE = {
+  voice: ["#micBtn"], near: ["#nearPark, #nearShelter, #nearCenter"], map: [".mapitem"],
+  order: ["#orderBtn"], walk: ["#walkPref"],
+  compass: ["#cmpOn"], rotate: ["#rotBtn"],
+  sound: ["#soundBtn", () => !soundOn()],   // 켜는 것만
+  me: ["#meBtn"], stops: ["#stAll", () => !stopsOpen],   // 여는 것만
+  ride: ["#rideAskBtn", () => askKind !== "undo"],   // [되돌리기]는 빼요
+  reroute: ["#reBtn"],
+};
+const btnOk = k => !BTN_USE[k][1] || BTN_USE[k][1]();
+const btnOff = () => !API_BASE || SIM || !openRun.id || tourAt >= 0;
+function btnShown(el) {   // 다른 창에 가리지 않고 화면 안에 있는지
+  const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false;
+  const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return !!at && el.contains(at);
+}
+function btnScan() {
+  if (btnOff() || document.hidden) return;
+  const now = Object.keys(BTN_USE).filter(k => !openRun.once["see_" + k] && btnOk(k) && [...document.querySelectorAll(BTN_USE[k][0])].some(btnShown));
+  if (!now.length) return;
+  now.forEach(k => { openRun.once["see_" + k] = 1; });
+  track("btn_see", { extra: { b: now } });
+}
+setInterval(btnScan, 1000);
+document.addEventListener("click", e => {   // 누르기 전 상태를 봐야 해서 먼저(capture) 받아요
+  if (btnOff() || !e.target.closest) return;
+  const k = Object.keys(BTN_USE).find(k => e.target.closest(BTN_USE[k][0]));
+  if (k && btnOk(k)) track("btn_tap", { extra: { b: k } });
+}, true);
 /* 검색 화면 예시: 누르면 그 말로 바로 찾아요 */
 document.querySelectorAll("#pickEx .chip").forEach(c => c.onclick = () => {
   $("pickInput").value = c.textContent; runSuggest(); track("example_chip", { q: c.textContent });
