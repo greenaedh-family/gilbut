@@ -24,6 +24,8 @@
   --from-tag: #E3E4FF; --from-tag-ink: #3B35C4; --to-tag: #FFE39A; --to-tag-ink: #6B4000;
   --from-pin: #AEB3FF; --from-pin-ink: #2F2A9E; --to-pin: #FFC640; --to-pin-ink: #4A2C00;
 
+  --arrow: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%2021V4M5%2011l7-7%207%207%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%273.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E");   /* 둥근 화살표(위쪽) */
+
   /* 글자 · 바탕 */
   --ink: #1B1D2E;        /* 본문 글자 */
   --sub: #5F6275;        /* 보조 글자 */
@@ -694,6 +696,33 @@
   /* 작은 휴대폰: 탄 뒤에는 지도보다 정류장 목록이 먼저, 아래 막대는 두 줄 안에 */
   @media (max-height: 600px) { #guide.onboard.stops-open .guide-map { display: none; } }
   @media (max-width: 345px) { .gbar .rem b { font-size: 20px; } .gbar .rem { font-size: 16px; } .gbar .rem b i { display: none; } .gbar .rem b span { display: block; } }   /* 시간과 거리를 한 줄씩 */
+  /* 내린 뒤 방향 크게 (12-25): 위 칸이 잠깐 커지고 다른 글은 숨겨요 */
+  .way { text-align: center; padding: 10px 0 12px; } .way[hidden], .way-arr[hidden], .way-sub[hidden] { display: none; }
+  .way-arr { width: 180px; height: 180px; margin: 0 auto 16px; border-radius: 50%; background: var(--arrow) center / 62% no-repeat, rgba(255,255,255,.2); transition: transform .25s ease-out; }
+  .way-big { font-size: 32px; font-weight: 900; line-height: 1.3; word-break: keep-all; text-wrap: balance; }
+  .way-sub { margin-top: 8px; font-size: 21px; font-weight: 700; line-height: 1.4; word-break: keep-all; text-wrap: balance; }
+  #guide.facing .bn-one, #guide.facing .bn-top, #guide.facing .bn-mark, #guide.facing .bn-live, #guide.facing #bnArr { display: none; }
+  @media (max-height: 640px) { .way { padding: 2px 0 4px; } .way-arr { width: 120px; height: 120px; margin-bottom: 8px; } .way-big { font-size: 26px; } .way-sub { font-size: 19px; } }
+  @media (prefers-reduced-motion: reduce) { .way-arr { transition: none; } }
+  /* 안내 화면 느낌 맞추기 (정책서 04 ④-15, 12-25): 둥근 화살표 · 큰 글 · 상자 없음 */
+  .compass[data-a], .modal .dir { font-size: 0 !important; }   /* 글자 화살표는 두고(읽어 주기·시험) 그림으로 보여 줘요 */
+  .compass[data-a]::before, .modal .dir::before { content: ""; width: 62%; height: 62%; background: var(--arrow) center / contain no-repeat; }
+  .compass[data-a="left"]::before { transform: rotate(-90deg); } .compass[data-a="right"]::before { transform: rotate(90deg); }
+  .bn-mark { background: none; padding: 0; }
+  #guide.plain .bn-mark { display: none; }   /* "지금은 앞으로 쭉 걸으세요"는 방향 줄과 겹쳐요 */
+  .modal .dir.off { background: var(--banner); box-shadow: 0 14px 30px rgba(40,44,90,.25); }   /* 막 출발한 분은 잘못한 게 아니라서 빨강을 안 써요 */
+  .bn-dist { font-size: min(46px, 12.6vw); } .modal .dirtext { word-break: keep-all; text-wrap: balance; }
+  .way-arr:not([hidden]) + .way-big { min-height: 2.6em; max-width: 8.8em; margin: 0 auto; }   /* 늘 두 줄 자리: 방향이 맞는 순간 지도가 안 움직이게 */
+  @media (min-height: 641px) and (min-width: 346px) {
+    .banner { padding: 18px; }
+    .compass { width: 112px; height: 112px; } .bn-dist { font-size: min(50px, 12.6vw); } .bn-act { font-size: min(28px, 7.4vw); font-weight: 900; line-height: 1.2; }
+    .bn-mark { font-size: 21px; } .bn-live { font-size: 22px; }
+    .modal .dir { width: 190px; height: 190px; margin: 18px auto; } .modal .dirtext { font-size: 30px; font-weight: 900; line-height: 1.3; margin-bottom: 20px; }
+    #dirTitle { font-size: 20px; color: var(--sub); text-align: center; }
+    #guide.waiting .bn-dist { font-size: 36px; }
+    #guide.onboard .banner { padding: 18px 18px 20px; } .bn-one-t { font-size: 36px; } .bn-one-s { font-size: 22px; margin-top: 4px; }
+    .bn-prog { margin-top: 12px; font-size: min(18px, 4.6vw); } .bn-prog .tr { min-width: 28px; } .bn-prog #bnProgB { max-width: 62%; } .bn-prog #bnProgA { max-width: 30%; }   /* 뒤쪽의 '약 4분'이 안 잘리게 */ .bn-prog .tr { height: 12px; border-radius: 6px; }
+  }
 /* 5. 도착 */
   /* 5. 도착 */
   .arrive { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 8px; }
@@ -809,7 +838,6 @@
   .banner.ok, .modal .dir.ok { background: var(--grad); }
   .modal .dir { box-shadow: 0 14px 30px rgba(40,44,90,.25); }
   .modal .dir.ok { box-shadow: 0 14px 30px rgba(99,102,241,.4); }
-  .modal .dir.off { box-shadow: 0 14px 30px rgba(200,30,30,.35); }
   .compass { background: rgba(255,255,255,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
 
   /* 아이콘 동그라미 */
@@ -1064,6 +1092,7 @@
   <div class="banner" id="banner">
     <div class="safe-top"></div>
     <div class="bn-one" id="bnOne" hidden><div class="bn-one-t" id="bnOneT"></div><div class="bn-one-s" id="bnOneS"></div><div class="bn-prog"><span id="bnProgA"></span><span class="tr"><em id="bnProgBar"></em></span><span id="bnProgB"></span></div></div>
+    <div class="way" id="wayBox" role="status" hidden><div class="way-arr" id="wayArr" aria-hidden="true" hidden></div><div class="way-big" id="wayBig"></div><div class="way-sub" id="waySub" hidden></div></div>
     <div class="bn-top">
       <div class="compass" id="compass" aria-hidden="true">↑</div>
       <div style="flex:1;min-width:0">
@@ -1367,7 +1396,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-25.46";
+const APP_VER = "2026-12-25.47";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -3133,6 +3162,7 @@ function drawStep() {
   $("bnMark").textContent = bt ? bt.mark : s.landmark + (s.note ? ` · ⚠ ${s.note}` : "");
   $("bnDist").textContent = bt ? bt.dist : s.turn === "arrive" ? "도착 근처" : (s.meters >= 10 ? distText(s.meters) : "");
   if (isRide(s)) waitText(s);
+  $("guide").classList.remove("plain");
   $("compass").textContent = (bt && bt.icon) || ARROWS[s.turn] || "↑"; clearRot($("compass"));
   $("banner").className = "banner" + (isRide(s) ? " ride" : "");
   ride = null; paintStops();
@@ -3293,8 +3323,12 @@ function goStep(n) {
   if (n >= cur.steps.length) { arrive(); return; }
   if (rideOn && n <= rideOn.i) rideOn = null;   // 되돌아가면 '탔어요'도 처음부터
   if (busOn && n <= busOn.i) busOn = null;
-  cur.i = n; lastAdvance = Date.now(); drawStep(); saveTrip("guide");
-  if (soundOn()) speak();
+  const was = cur.steps[cur.i], on = n > cur.i;
+  cur.i = n; lastAdvance = Date.now();
+  if (isRide(cur.steps[n])) way = null; else if (on && isRide(was)) startWay(was, pressedOff);
+  drawWay();
+  drawStep(); saveTrip("guide");
+  if (way && way.st === "exit") sayWay("역 밖으로 나가세요. 밖에 나오시면 아래 버튼을 눌러 주세요"); else if (soundOn()) speak();
 }
 // ◀ ▶는 위치가 없는 연습 모드(#demo)에서만 보여요. 진짜 안내에서는 없앴어요(12-17 사용자 결정)
 $("prevStep").hidden = $("nextStep").hidden = !!API_BASE;
@@ -3442,7 +3476,7 @@ function onFix(p) {
   if (watchId == null) return;   // 안내가 끝난 뒤 늦게 온 위치
   lastPos = { lat: p.coords.latitude, lng: p.coords.longitude }; posAcc = p.coords.accuracy; needFix = false;
   if (posDenied) { posDenied = false; paintLocOff(); }
-  noteMove(); noteFix(); keepTick(); drawMe(); liveGuide(); askRide(); askArrived();
+  noteMove(); noteFix(); wayFix(); keepTick(); drawMe(); liveGuide(); askRide(); askArrived();
 }
 /* 걷는 방향(12-17 현장 테스트 2차): 손에 든 휴대폰은 나침반이 흔들려서, 길을 따라 잘 걷는데도 "왼쪽으로 돌아 주세요"가 떴어요.
    정확도 20m 안 위치로 8m 넘게 움직이면 그 방향을 기억해요(15초 동안 믿어요). */
@@ -3640,6 +3674,7 @@ function liveGuide() {
   if (!$("guide").classList.contains("on")) return;
   if (hold && !modalOpen && holdGuide()) return;   // 새 길을 시작할 정류장에 아직 안 내렸어요
   const s = cur.steps[cur.i], t = stepTarget(), c = $("compass"), live = $("bnLive"), bn = $("banner");
+  if (way && (!t || !lastPos || needFix) && wayTick()) return;   // 역 안이라 위치가 없어도 "역 밖으로 나가세요"는 그대로
   if (!API_BASE || !t || !lastPos) { bn.className = "banner" + (isRide(s) ? " ride" : ""); live.textContent = API_BASE && !posDenied ? "내 위치를 찾는 중이에요…" : ""; return; }
   if (needFix) { bn.className = "banner" + (isRide(s) ? " ride" : ""); live.textContent = "📍 위치를 다시 찾는 중이에요…"; return; }
   const d = geoDist(lastPos.lng, lastPos.lat, Number(t[0]), Number(t[1]));
@@ -3668,6 +3703,7 @@ function liveGuide() {
     }
   }
   if (isRide(s)) { rideGuide(s); return; }   // 버스·지하철 타는 중(44-guide-ride.js)
+  if (wayTick()) return;   // 내린 뒤 방향 크게(52-face-way.js)
   // 길 위에 있으면: 남은 거리는 길을 따라 잰 거리, 화살표는 길을 따라 25m 앞(굽은 길에서도 맞게 가면 초록)
   const onPath = w && w.side <= 35, aim = onPath ? pointAt(Math.min(w.along + 25, w.next)) : t;
   const blur = posAcc != null && posAcc > BLUR_M, veryBlur = blur && posAcc > VERY_BLUR_M;   // 위치가 흐릴 때(땅속·건물 사이)는 맞다·틀리다를 말하지 않아요
@@ -3679,6 +3715,7 @@ function liveGuide() {
   if (veryBlur) { /* 남은 거리도 못 믿어서 그대로 둬요 */ }
   else if (bt) { put("bnDist", bt.dist); put("bnAct", bt.act); put("bnMark", bt.mark); }
   else put("bnDist", distText(dWay));
+  paintPlain();
   if (!veryBlur) drawRemain(dWay);
   const end = cur.path[cur.path.length - 1];
   if (!veryBlur) arriveNotice(onPath ? Math.max(0, pathIndex().total - w.along) : end ? geoDist(lastPos.lng, lastPos.lat, Number(end[0]), Number(end[1])) : null);
@@ -3770,6 +3807,14 @@ $("goBtn").onclick = () => { modalOpen = false; $("startModal").hidden = true; l
 /* 나침반 */
 /* 나침반 오차(12-24): 아이폰은 몇 도쯤 틀릴 수 있는지 알려 줘요(모르면 -1). 45°를 넘으면 못 믿고, 35° 안으로 오면 다시 믿어요 */
 let cmpShaky = false;
+/* 화살표 글자(↑ ← →)를 둥근 그림으로(12-25). 글자가 바뀔 때마다 어느 쪽인지 적어 두면 모양은 guide.css가 그려요 */
+function markArrow() { const c = $("compass"), a = { "↑": "up", "←": "left", "→": "right" }[c.textContent]; if (a) c.dataset.a = a; else delete c.dataset.a; }
+new MutationObserver(markArrow).observe($("compass"), { childList: true, characterData: true, subtree: true }); markArrow();
+// 방향 줄이 있으면 "지금은 앞으로 쭉 걸으세요"는 숨겨요
+function paintPlain() {
+  const g = $("guide"), on = $("bnMark").textContent === "지금은 앞으로 쭉 걸으세요" && heading != null && !cmpShaky && !(posAcc > BLUR_M);
+  if (g.classList.contains("plain") !== on) { g.classList.toggle("plain", on); setTimeout(relayoutGuide, 0); }
+}
 function onOrient(e) {
   let h = null; const er = e.webkitCompassAccuracy;
   if (typeof er === "number") cmpShaky = er < 0 || er > (cmpShaky ? 35 : 45);
@@ -4229,9 +4274,9 @@ const LOST_MS = 20000, ENTER_M = 150, BLUR_M = 40, VERY_BLUR_M = 100;
 let sure = null;          // 마지막으로 믿을 만했던 자리 { lat, lng }
 let sureAt = 0, backAt = 0, fixMs = 0, watchMs = 0, triedAt = 0, posDenied = false;
 let rideOn = null;        // 탄 열차 { i: 단계, at: 잰 때, along: 그때까지 온 거리 }. 새로고침해도 이어서 재요
-let askKind = "", undo = null;   // undo: [되돌리기]로 돌아갈 곳 { from, to, at, on, along, fixAt, sure, sureAt }
+let askKind = "", pressedOff = false, undo = null;   // undo: [되돌리기]로 돌아갈 곳 { from, to, at, on, along, fixAt, sure, sureAt }
 const UNDO_MS = 10000, UNDO_GUARD_MS = 1000, BUS_LOST_MS = 60000;
-function resetUnder() { train = null; undo = null; sure = null; sureAt = 0; backAt = Date.now(); moveFrom = null; moveDir = null; }
+function resetUnder() { train = null; way = null; drawWay(); undo = null; sure = null; sureAt = 0; backAt = Date.now(); moveFrom = null; moveDir = null; }
 function noteFix() {
   fixMs = Date.now();
   if (posAcc == null || posAcc <= VERY_BLUR_M) { sure = { lat: lastPos.lat, lng: lastPos.lng, real: true }; sureAt = fixMs; }
@@ -4319,7 +4364,8 @@ function askRide() {
         const r = rideOf(s), g = subGuess(s, r);
         k = !r.on ? (g && g.min <= 0 ? "off" : "on") : (g ? g.min <= SUB_EST_MIN : stopsLeft(r) === 0) ? "off" : "";
       }
-    } else {
+    } else if (way && way.st === "exit") k = "way";
+    else {
       const j = nextSubway();
       if (j > 0 && lostLong()) {
         if (canEnter(j)) { if (navigator.vibrate) navigator.vibrate(150); goStep(j); return; }
@@ -4328,10 +4374,11 @@ function askRide() {
     }
   }
   if (k !== "bus") closeBus();
-  const t = k && { on: "탔어요", off: "내렸어요", hold: "내렸어요", undo: "↩ 되돌리기", bus: "탔어요" }[k];   // 무엇을 타는지는 위 칸에 크게 있어서 버튼은 짧게, 그림 없이(12-24)
+  const t = k && { on: "탔어요", off: "내렸어요", hold: "내렸어요", undo: "↩ 되돌리기", bus: "탔어요", way: "밖으로 나왔어요" }[k];   // 무엇을 타는지는 위 칸에 크게 있어서 버튼은 짧게, 그림 없이(12-24)
   if (k === askKind && box.hidden === !k && (!k || $("rideAskBtn").textContent === t)) return;
   askKind = k; box.hidden = !k; $("guide").classList.toggle("asking", !!k);
   if (k) { $("rideAskBtn").textContent = t; $("rideAskBtn").className = k === "undo" ? "btn-ask" : "btn-main"; }
+  if (way) drawWay();
   setTimeout(relayoutGuide, 0);
 }
 function keepUndo(from, was) {   // 누른 뒤 10초 동안 되돌릴 수 있게
@@ -4351,7 +4398,8 @@ function goBack() {
 }
 $("rideAskBtn").onclick = () => {
   if (askKind === "undo") { goBack(); return; }
-  if (askKind === "hold") { endHold(); return; }
+  if (askKind === "hold") { endHold(true); return; }
+  if (askKind === "way") { wentOut(); return; }
   if (askKind === "bus") { const s = cur.steps[cur.i], n = busNos(s); if (n.length === 1) takeBus(n[0]); else openBus(s); return; }
   const from = cur.i, r0 = isRide(cur.steps[from]) ? rideOf(cur.steps[from]) : {}, was = { on: !!r0.on, along: r0.along, fixAt: r0.fixAt, sure, sureAt };
   if (askKind === "on") {
@@ -4365,13 +4413,13 @@ $("rideAskBtn").onclick = () => {
     const s = cur.steps[cur.i], n = cur.steps[cur.i + 1], e = (s.path || [])[(s.path || []).length - 1];
     if (e) { sure = { lng: Number(e[0]), lat: Number(e[1]) }; sureAt = Date.now(); }
     hideNotice();
-    if (!n || (n.turn === "arrive" && !(n.meters >= 10))) arrive(); else { goStep(cur.i + 1); drawMe(); keepUndo(from, was); }
+    if (!n || (n.turn === "arrive" && !(n.meters >= 10))) arrive(); else { pressedOff = true; goStep(cur.i + 1); pressedOff = false; drawMe(); keepUndo(from, was); }
   }
 };
 function underTick() {
   if (!guiding) return;
   if (watchId != null && !document.hidden && Date.now() - Math.max(fixMs, watchMs) > LOST_MS) rewatch();
-  askRide();
+  askRide(); if (way) liveGuide();
   const s = cur.steps[cur.i]; if (s && s.mode === "subway" && isRide(s) && subGuess(s, rideOf(s))) drawMe();   // 짐작한 자리가 조금씩 움직이게
 }
 setInterval(underTick, 2000);
@@ -4463,7 +4511,7 @@ function reroute() {
   track("reroute", { mode: cur.mode, extra: { step: cur.i + 1, of: cur.steps.length, ride: !!off } });
   keep = { cur, origin, dest, planMode, off, hold };
   if (!dest || dest.here || dest.name !== cur.to.name) dest = { ...cur.to };
-  guiding = false; hideNotice(); $("tip").hidden = true; closeBus(); $("endModal").hidden = true; stopArrival(); stopVoice(); paintStops(); askRide();
+  guiding = false; way = null; drawWay(); hideNotice(); $("tip").hidden = true; closeBus(); $("endModal").hidden = true; stopArrival(); stopVoice(); paintStops(); askRide();
   drawKeep();
   return goPreview({ from: off ? { name: off.name || `다음 ${off.word}`, x: off.x, y: off.y } : { name: "현재 위치", x: me.lng, y: me.lat }, to: cur.to });
 }
@@ -4498,7 +4546,7 @@ function holdGuide() {
   $("bnLive").textContent = ""; $("bnArr").hidden = true;
   return true;
 }
-function endHold() { hold = null; if (navigator.vibrate) navigator.vibrate([200, 100, 200]); lastAdvance = Date.now(); drawStep(); saveTrip("guide"); askRide(); }
+function endHold(sure) { startWay(hold, sure); hold = null; if (navigator.vibrate) navigator.vibrate([200, 100, 200]); lastAdvance = Date.now(); drawStep(); saveTrip("guide"); askRide(); }
 $("reBtn").hidden = !API_BASE;
 $("reBtn").onclick = reroute;
 $("keepBtn").onclick = resumeOld;
@@ -4606,7 +4654,7 @@ function looseNext(s, r) {   // 경로 재탐색: 가장 가까운 버스 길에
 }
 /* ===== 5. 도착 · 종료 ===== */
 function closeGuide() {   // 안내를 마칠 때 함께 정리할 것
-  dropKeep(); stopVoice(); stopTracking(); clearTrip(); hideNotice(); modalOpen = false; clearAway();
+  dropKeep(); stopVoice(); stopTracking(); clearTrip(); hideNotice(); modalOpen = false; clearAway(); way = null; drawWay();
   ["startModal", "askModal", "endModal"].forEach(id => { $(id).hidden = true; });
 }
 function arrive(asked) {   // asked: '도착하셨나요?'에 '네'라고 하신 때
@@ -4632,7 +4680,7 @@ $("doneBtn").onclick = endTrip;
    경로 자체는 저장하지 않고(카카오 정책) 출발·도착 좌표, 단계, 화면만 이 탭에 기억해요. */
 function saveTrip(screen) {
   if (!API_BASE || keep) return;   // 경로 재탐색으로 고르는 중에는 지금 안내를 기억해 둔 그대로 둬요
-  try { sessionStorage.setItem("trip", JSON.stringify({ from: cur.from, to: cur.to, i: cur.i, mode: cur.mode, ri: cur.ri, screen, at: Date.now(), trip: tripId, rideOn, busOn, hold })); } catch (e) {}
+  try { sessionStorage.setItem("trip", JSON.stringify({ from: cur.from, to: cur.to, i: cur.i, mode: cur.mode, ri: cur.ri, screen, at: Date.now(), trip: tripId, rideOn, busOn, hold, way: way && way.st !== "big" ? { st: way.st === "find" ? "exit" : way.st, mode: way.mode, sure: way.sure, x: way.x, y: way.y, good: 0, at: way.at } : null })); } catch (e) {}
 }
 function clearTrip() { try { sessionStorage.removeItem("trip"); } catch (e) {} }
 async function restoreTrip() {
@@ -4645,9 +4693,111 @@ async function restoreTrip() {
   planMode = t.mode === "transit" ? "transit" : "walk";
   const ok = await goPreview({ from: t.from, to: t.to }, t.ri || 0);
   if (!ok) { clearTrip(); return; }
-  if (t.screen === "guide") { cur.i = Math.min(Math.max(0, t.i || 0), cur.steps.length - 1); rideOn = t.rideOn || null; busOn = t.busOn || null; hold = t.hold || null; startGuide(true); }
+  if (t.screen === "guide") { cur.i = Math.min(Math.max(0, t.i || 0), cur.steps.length - 1); rideOn = t.rideOn || null; busOn = t.busOn || null; hold = t.hold || null; startGuide(true); if (t.way && !isRide(cur.steps[cur.i])) { way = t.way; liveGuide(); askRide(); } }
 }
 
+
+/* ===== 내린 뒤 방향 크게 보여 주기 (정책서 04 ④-14, 12-25 사용자와 정함) =====
+   버스는 위치가 잡히면 저절로, 지하철은 [밖으로 나왔어요]를 누르면 위 안내 칸이 잠깐 커져요. 내릴 때마다 한 번.
+   way.st: wait 버스에서 내림(평소 화면) → big / exit 역 밖으로 나가는 중(버튼) → find 위치 기다림 → big 크게 */
+const WAY_MIN_M = 30, WAY_ACC = 20, WAY_SIDE_M = 35, WAY_SLOW = 2, WAY_SLOW_MS = 5000, WAY_STOP_M = 30, WAY_WAIT_MS = 180000;   // 뜨는 기준
+const WAY_WALK_M = 30, WAY_WALK_BLUR_M = 60, WAY_BLUR_MS = 20000, WAY_GIVE_MS = 60000, WAY_CMP_MS = 3000;   // 안 누르고 걸음, 위치를 못 찾음
+const WAY_OK_MS = 2000, WAY_GO_M = 10, WAY_BIG_MS = 20000;   // 닫히는 기준
+let way = null;   // { st, mode, x, y: 내린 곳, sure: 직접 눌렀는지, good: 이어서 온 좋은 위치 수, from, slowAt, a: 처음 자리(길 따라 m), at: 이 상태가 된 때 }
+function wayWalkM(i) {   // 이 단계부터 다음에 탈 곳(또는 도착지)까지 걷는 거리
+  let m = 0; for (let k = i; k < cur.steps.length && !isRide(cur.steps[k]); k++) m += cur.steps[k].meters || 0; return m;
+}
+// 버스·지하철에서 걷기 단계로 넘어왔을 때. s: 내린 단계(또는 내린 정류장), sure: [내렸어요]를 눌렀는지
+function startWay(s, sure) {
+  way = null;
+  const n = cur.steps[cur.i], next = cur.steps.slice(cur.i).find(isRide);
+  if (!API_BASE || !n || isRide(n) || posDenied || wayWalkM(cur.i) < WAY_MIN_M) return;
+  const mode = s.mode || s.turn; if (mode === "subway" && next && next.mode === "subway") return;   // 지하철끼리 갈아타면 역 안이에요
+  const e = (s.path || [])[(s.path || []).length - 1];
+  way = { st: mode === "subway" ? "exit" : "wait", mode, sure: !!sure, x: Number(e ? e[0] : s.x), y: Number(e ? e[1] : s.y), good: 0, at: Date.now() };
+}
+function endWay() {
+  if (!way) return;
+  way = null; badSince = 0; wasRed = false; moveFrom = null; moveDir = null;   // 멈춰 있던 동안의 걸음으로 바로 빨강이 뜨지 않게
+  drawWay(); saveTrip("guide"); askRide();
+}
+function setWay(st) { way.st = st; way.at = Date.now(); saveTrip("guide"); }
+const wayText = () => !way || way.st === "wait" ? null
+  : way.st === "exit" ? ["역 밖으로 나가세요", askKind === "way" ? "밖에 나오시면 아래 버튼을 눌러 주세요" : ""]
+  : way.st === "find" ? Date.now() - way.at > WAY_BLUR_MS ? ["아직 위치가 흐려요", "건물에서 조금 떨어져서 기다려 주세요"] : ["위치를 찾고 있어요", "잠시 서서 기다려 주세요"]
+  : [way.ok ? "✔ 이쪽으로 걸어가세요" : way.right ? "오른쪽으로 천천히 돌아 주세요" : "왼쪽으로 천천히 돌아 주세요", ""];
+function drawWay() {
+  const t = wayText(), g = $("guide"), was = g.classList.contains("facing") + $("wayBig").textContent.length;
+  g.classList.toggle("facing", !!t); $("wayBox").hidden = !t;
+  if (t) {
+    if ($("wayBig").textContent !== t[0]) $("wayBig").textContent = t[0];
+    if ($("waySub").textContent !== t[1]) $("waySub").textContent = t[1];
+    $("waySub").hidden = !t[1]; $("wayArr").hidden = way.st !== "big";
+    $("banner").className = "banner" + (way.st === "big" && way.ok ? " ok" : "");
+  } else if (was !== "false0") $("wayBig").textContent = "";
+  if (was !== g.classList.contains("facing") + $("wayBig").textContent.length) setTimeout(relayoutGuide, 0);
+}
+function sayWay(t) {
+  if (!soundOn() || !("speechSynthesis" in window)) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "ko-KR"; u.rate = 0.9; speechSynthesis.speak(u);
+}
+const waySide = () => { const w = whereOnPath(); return w && w.side <= WAY_SIDE_M ? w : null; };
+// 새 위치가 올 때마다(onFix): 좋은 위치가 이어지는지, 걷는 빠르기인지, 얼마나 걸었는지
+function wayFix() {
+  if (!way) return;
+  const now = Date.now(), w = waySide();
+  way.good = posAcc != null && posAcc <= WAY_ACC ? way.good + 1 : 0;
+  if (!way.from) way.from = { ...lastPos, at: now };
+  else if (now - way.from.at >= 3000) {   // 3초 넘게 떨어진 두 위치로 빠르기를 재요(위치가 조금씩 튀어서)
+    const fast = geoDist(way.from.lng, way.from.lat, lastPos.lng, lastPos.lat) / ((now - way.from.at) / 1000) >= WAY_SLOW;
+    if (fast) { way.slowAt = 0; if (way.mode === "bus") way.a = null; } else if (!way.slowAt) way.slowAt = way.from.at;
+    way.from = { ...lastPos, at: now };
+  }
+  if (!w || posAcc == null || posAcc > BLUR_M || way.st === "big") return;
+  if (way.a == null) { if (way.mode !== "bus" || way.slowAt) way.a = w.along; return; }
+  if (way.st !== "find" && w.along - way.a > (posAcc <= WAY_ACC ? WAY_WALK_M : WAY_WALK_BLUR_M)) endWay();   // 벌써 잘 걷고 있어요
+}
+// 화면을 그릴 때마다(liveGuide). true면 위 칸을 이 기능이 그려요
+function wayTick() {
+  if (!way) return false;
+  const now = Date.now(), gone = now - way.at, w = waySide(), cmp = compassOn && heading != null && !cmpShaky;
+  if (posDenied || isRide(cur.steps[cur.i])) { endWay(); return false; }
+  if (way.st === "wait" && gone > WAY_WAIT_MS) { endWay(); return false; }   // 한참 뒤에 갑자기 커지지 않게
+  if (!modalOpen && way.st === "wait" && way.good >= 2 && w && cmp && way.slowAt && now - way.slowAt >= WAY_SLOW_MS
+    && (way.sure || geoDist(lastPos.lng, lastPos.lat, way.x, way.y) <= WAY_STOP_M)) openWay(w);
+  if (way.st === "find") {
+    if (!way.good) way.goodAt = 0; else if (!way.goodAt) way.goodAt = now;
+    if (way.good && !w) { endWay(); return false; }   // 다른 출구로 나와 길에서 멀어요 → 평소 안내가 알려 줘요
+    if (way.good && cmp) openWay(w);
+    else if (gone > WAY_GIVE_MS || (way.good && now - way.goodAt > WAY_CMP_MS)) { endWay(); return false; }
+  }
+  if (way.st === "big") {
+    if (!w || !cmp || posAcc > BLUR_M || now - way.at >= WAY_BIG_MS || (way.ok && w.along - way.a >= WAY_GO_M)) { endWay(); return false; }
+    let aim = pointAt(Math.min(w.along + 25, w.next)); if (geoDist(lastPos.lng, lastPos.lat, Number(aim[0]), Number(aim[1])) < 8) aim = pointAt(w.along + 25);
+    const rel = (geoBearing(lastPos.lng, lastPos.lat, Number(aim[0]), Number(aim[1])) - heading + 360) % 360, ok = rel < 30 || rel > 330, was = way.ok;
+    setRot($("wayArr"), rel);
+    way.ok = ok; if (!ok && (rel < 170 || rel > 190 || way.right == null)) way.right = rel < 180;   // 바로 뒤쪽이면 오른쪽·왼쪽이 왔다 갔다 하지 않게
+    if (ok && !was) {
+      way.okAt = now; setTimeout(liveGuide, WAY_OK_MS + 50);
+      if (!way.saidOk) { way.saidOk = true; if (navigator.vibrate) navigator.vibrate(150); sayWay("이쪽으로 걸어가세요"); }
+    }
+    if (ok && now - way.okAt >= WAY_OK_MS) { endWay(); return false; }
+    if (!ok && !way.said) { way.said = true; sayWay(wayText()[0]); }
+  }
+  drawWay(); return way.st !== "wait";
+}
+function openWay(w) {
+  setWay("big"); way.a = w.along; way.ok = false; way.right = null; hideNotice(); clearRot($("wayArr"));
+  setTimeout(liveGuide, WAY_BIG_MS + 50);
+}
+async function wentOut() {   // [밖으로 나왔어요]
+  const me = way; if (!me) return;
+  setWay("find"); me.good = 0; me.goodAt = 0; drawWay(); askRide();
+  if (!compassOn) await startCompass();   // 아이폰은 눌렀을 때만 나침반을 켤 수 있어요
+  if (way !== me) return;
+  if (!compassOn) { endWay(); liveGuide(); return; }
+  me.at = Date.now(); rewatch(); liveGuide();
+}
 /* ===== 처음 소개 (서비스 이야기, 2026-12-11) =====
    사용자 어머니 이야기를 바탕으로 썼어요. 가게 이름·동네 이름은 빼고 일반화했어요. */
 const INTRO = [
