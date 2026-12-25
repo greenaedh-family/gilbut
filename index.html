@@ -129,13 +129,14 @@
   .coach.nohole.fin { background: rgba(12,13,28,.97); }   /* 마무리: 뒤 글씨가 비쳐 겹쳐 보이지 않게 */
   .coach-arw { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
   .coach-arw path { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 4 5; }
-  .coach.nohole .coach-arw { display: none; }
+  .coach.tap .coach-arw, .coach.nohole .coach-arw { display: none; }
   .coach-hand { position: fixed; width: 60px; height: 60px; pointer-events: none; font-size: 50px; line-height: 1; animation: coachTap 1.4s ease-in-out infinite; filter: drop-shadow(0 6px 8px rgba(0,0,0,.4)); }
   .coach-hand span { position: relative; }
   .coach-hand i { position: absolute; left: 2px; top: -20px; width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(255,255,255,.85); opacity: 0; animation: coachRipple 1.4s ease-out infinite; }
   /* 통통 튀는 손가락(12-24) */
-  @keyframes coachTap { 0%, 100% { transform: translateY(0); } 12% { transform: translateY(3px) scale(1.12, .86); } 45% { transform: translateY(-26px) scale(.94, 1.08); } 78% { transform: translateY(0) scale(1.06, .93); } 88% { transform: translateY(-7px); } }
+  @keyframes coachTap { 0%, 100% { transform: translateY(0); } 12% { transform: translateY(3px) scale(1.12, .86); } 45% { transform: translateY(20px) scale(.94, 1.08); } 78% { transform: translateY(0) scale(1.06, .93); } 88% { transform: translateY(6px); } }
   @keyframes coachRipple { 0%, 40% { opacity: 0; transform: scale(.4); } 55% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
+  #tourAsk h2 { font-size: 26px; margin-bottom: 10px; } #tourAsk .ask-p { font-size: 20px; font-weight: 500; margin-bottom: 22px; } #tourAsk .ask-p small { margin-top: 4px; }   /* 제목이 두 개처럼 보이지 않게(v.43) */
   .ask-p { margin: 0 0 18px; text-align: center; font-size: 24px; font-weight: 700; line-height: 1.4; word-break: keep-all; } .ask-p small { display: block; margin-top: 6px; font-size: 18px; font-weight: 400; color: var(--sub); }
   /* 5단계 움직이는 그림 */
   .coach:not(.playing) .demo-top { color: transparent; }   /* 그림이 끝나면 위 [건너뛰기]와 겹치지 않게 */
@@ -408,11 +409,13 @@
   .picks { display: grid; gap: 8px; } .picks.two { grid-template-columns: 1fr 1fr; }
   .pickb { min-height: 54px; padding: 6px 8px; border: 2px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 18px; font-weight: 800; word-break: keep-all; } .pickb.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-strong); } .pickb:disabled { color: var(--hint); font-weight: 400; }
   .tagrow { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; } .tagrow span { font-size: 16px; font-weight: 800; border-radius: 14px; padding: 3px 10px; background: var(--primary-soft, #EEF0FF); color: var(--primary-strong); } .rbig.best .tagrow span:first-child { background: var(--grad); color: var(--on-color); }
-  .rbig { cursor: pointer; } .rbig .soon { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 20px; font-weight: 800; color: var(--primary-strong); word-break: keep-all; } .rbig .soon.miss { color: var(--sub); font-weight: 400; } .rbig .soon span { text-wrap: balance; } .rbig .re { width: 48px; padding: 0; font-size: 24px; } @media (max-width: 389px) { .rbig .soon { font-size: 18px; letter-spacing: -0.3px; } }
+  .rbig { cursor: pointer; } .rbig .soon { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 20px; font-weight: 800; color: var(--primary-strong); word-break: keep-all; } .rbig .soon.miss { color: var(--sub); font-weight: 400; } .rbig .soon span { text-wrap: balance; } .rbig .re { position: relative; width: 36px; height: 36px; padding: 0; font-size: 20px; line-height: 1; } .rbig .re::after { content: ""; position: absolute; inset: -6px; } @media (max-width: 389px) { .rbig .soon { font-size: 18px; letter-spacing: -0.3px; } }
   .rbig { display: block; width: 100%; text-align: left; background: var(--surface); border: 2px solid var(--line); border-radius: 20px; padding: 14px 16px; margin-bottom: 10px; }
   .rbig.best { border: 3px solid var(--primary); box-shadow: 0 4px 16px var(--primary-glow); padding: 18px 18px 16px; }
   .rbig .badge { display: inline-block; background: var(--primary); color: var(--on-color); font-size: 16px; font-weight: 800; border-radius: 14px; padding: 3px 10px; margin-bottom: 6px; }
-  .rbig .t { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; }
+  .rbig .t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 32px; font-weight: 800; letter-spacing: -0.5px; } .rbig .t small, .sum-t small { font-size: 18px; font-weight: 400; letter-spacing: -0.3px; color: var(--sub); white-space: nowrap; } .rbig .t small:empty { display: none; }
+  .rbig.ended { background: transparent; } .rbig.ended .t, .rbig.ended .strip b { color: var(--sub); font-weight: 600; } .rbig.ended .strip { opacity: .6; }
+  .all-end { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 10px; border-radius: 20px; background: var(--surface); } .all-end[hidden] { display: none; } .all-end img { width: 44px; height: 44px; } .all-end b { display: block; font-size: 20px; font-weight: 800; word-break: keep-all; } .all-end small { font-size: 18px; color: var(--sub); }
   .rbig.best .t { font-size: 46px; }
   .rbig .info { font-size: 18px; color: var(--sub); margin-top: 8px; }
   /* 구간별 시간: 회색 상자를 나란히(12-24). 걷기 칸은 폭이 정해져 있고 탈 것이 나머지를 나눠 써요 */
@@ -441,14 +444,13 @@
   .detail.fold .steps { display: none; }
   .step-scroll { flex: 1; min-height: 0; overflow-y: auto; } .step-scroll .steps { overflow: visible; } .detail.fold .step-scroll { display: none; }
   .more { display: block; width: 100%; min-height: 48px; margin-top: 10px; border-radius: 14px; background: var(--primary-soft); color: var(--primary-strong); font-size: 18px; font-weight: 800; }
-  .more[hidden], .stair[hidden], .pv-wait[hidden] { display: none; }
+  .more[hidden], .stair[hidden] { display: none; }
   .stair { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--note-bg); color: var(--note-ink); }
   .stair .st-ic { flex: none; font-size: 26px; line-height: 1; }
   .stair div { flex: 1; min-width: 0; }
   .stair b { display: block; font-size: 18px; }
   .stair small { display: block; font-size: 18px; }
   .stair button { flex: none; min-height: 48px; padding: 8px 14px; border-radius: 14px; background: var(--surface); color: var(--note-ink); font-size: 18px; font-weight: 800; }
-  .pv-wait { flex: none; padding: 4px 0 10px; font-size: 16px; color: var(--sub); }
   /* 대중교통 구간 목록: 오른쪽에 시간 */
   #preview .legs .steps li { align-items: center; margin-bottom: 8px; padding: 12px 14px; border: 0; border-radius: 20px; background: var(--bg); font-size: 20px; font-weight: 800; }
   #preview .legs .steps li > div { flex: 1; min-width: 0; }
@@ -488,6 +490,7 @@
   .arr-t { flex: 0 1 auto; word-break: keep-all; text-wrap: balance; }
   .sum { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .sum .mode { font-size: 16px; font-weight: 800; color: var(--primary-strong); background: var(--primary-soft); border-radius: 14px; padding: 3px 8px; }
+  .sum-t { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; line-height: 1.12; } .sum-t small:empty { display: none; }
   .sum b { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; }
   .sum span { font-size: 18px; color: var(--sub); }
   .hint { font-size: 16px; color: var(--primary-strong); font-weight: 700; margin-top: 4px; }
@@ -907,7 +910,7 @@
   <div class="modal" id="tourAsk" role="dialog" aria-modal="true" aria-labelledby="tourAskT" hidden>
     <div class="sheet safe-bot ask">
       <h2 id="tourAskT">처음 오셨네요!</h2>
-      <p class="ask-p">사용법을 한번 해 볼까요?<small>연습이라 실제로 출발하지 않아요</small></p>
+      <p class="ask-p">사용 방법을 한번 익혀볼까요?<small>연습이니까 마음 놓고 눌러보세요</small></p>
       <button class="btn-main" id="tourYes" type="button">네, 해 볼게요</button>
       <button class="btn-ask" id="tourLater" type="button">나중에 할게요</button>
     </div>
@@ -998,6 +1001,7 @@
   <div class="choose" id="pvChoose" hidden>
     <!-- 누를 것은 하나만(12-24) -->
     <div class="orderbar"><b id="orderT"></b><button id="orderBtn" type="button" aria-haspopup="dialog">바꾸기</button></div>
+    <div class="all-end" id="allEnd" role="status" hidden><img src="icons/bus.webp" alt=""><div><b>지금은 버스가 다니지 않아요</b><small>첫차 시간을 확인해 주세요</small></div></div>
     <div id="pvRoutes"></div>
     <button class="btn-ask" id="routesMore" type="button" hidden></button>
   </div>
@@ -1021,13 +1025,13 @@
       <div class="zoom" id="zoomBox" hidden><button id="zoomIn" type="button" aria-label="지도 크게">＋</button><button id="zoomOut" type="button" aria-label="지도 작게">－</button></div>
     </div>
     <div class="sum-area">
-      <div class="sum"><b id="pvTime">-</b><button class="chip other" id="pvOther" type="button" hidden>‹ 다른 경로</button><button class="chip other" id="walkPref" type="button" aria-haspopup="dialog" hidden></button></div>
+      <div class="sum"><div class="sum-t"><b id="pvTime">-</b><small id="pvEta"></small></div><button class="chip other" id="pvOther" type="button" hidden>‹ 다른 경로</button><button class="chip other" id="walkPref" type="button" aria-haspopup="dialog" hidden></button></div>
       <div class="sum-sub" id="pvDist"></div>
       <div class="hint" id="pvHint" hidden></div>
       <div class="stair" id="pvStair" hidden><span class="st-ic" aria-hidden="true">⚠</span><div><b id="pvStairT"></b><small id="pvStairS"></small></div><button id="pvStairGo" type="button" hidden>바꾸기</button></div>
       <button class="more" id="pvMore" type="button" aria-expanded="false" aria-controls="pvSteps" hidden>길 자세히 보기<i class="chev" aria-hidden="true"> ▾</i></button>
       <div class="step-scroll"><ol class="steps" id="pvSteps"></ol>
-        <div class="fare" id="pvFare"></div><div class="pv-wait" id="pvWait" hidden></div></div>
+        <div class="fare" id="pvFare"></div></div>
     </div>
   </div>
   <div class="prev-actions safe-bot" id="pvActions" hidden style="background:var(--white);padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)">
@@ -1040,7 +1044,7 @@
       <h2 id="sortTitle">어떻게 갈까요?</h2>
       <div id="rideBox"><h3 id="rideT">무엇을 탈지</h3><div class="picks two" id="rideList" role="radiogroup" aria-labelledby="rideT"></div></div>
       <h3 id="firstT">먼저 볼 길</h3><div class="picks" id="sortList" role="radiogroup" aria-labelledby="firstT"></div>
-      <button class="btn-main" id="sortOk" type="button">이대로 보기</button>
+      <button class="btn-main" id="sortOk" type="button">확인</button>
     </div>
   </div>
   <!-- 길 필터: 가장 짧은 길 / 계단 피하기 / 큰길 위주 -->
@@ -1361,7 +1365,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-24.42";
+const APP_VER = "2026-12-25.43";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -2376,7 +2380,7 @@ const AUTO_TRANSIT_M = 800;   // 직선 0.8km ≈ 걷는 길 1km ≈ 어르신 �
 function clearPreview(msg) {
   stopPvArr();
   $("pvTime").textContent = "-"; $("pvDist").textContent = ""; $("pvSteps").innerHTML = "";
-  $("pvHint").hidden = true; $("pvStair").hidden = true; $("pvWait").hidden = true; $("pvMore").hidden = true; $("walkPref").hidden = true; $("prefModal").hidden = true; $("sortModal").hidden = true; $("pvMsg").textContent = msg || ""; setLoad("");
+  $("pvHint").hidden = true; $("pvStair").hidden = true; $("pvMore").hidden = true; $("walkPref").hidden = true; $("prefModal").hidden = true; $("sortModal").hidden = true; $("pvMsg").textContent = msg || ""; setLoad("");
   $("pvChoose").hidden = true; $("pvDetail").hidden = true; $("pvActions").hidden = true;
   $("pvInter").hidden = true; document.querySelector("#preview .tabs-wrap").hidden = false;
   $("startBtn").disabled = true;
@@ -2398,7 +2402,8 @@ function showFail(e, fn) {
   clearPreview(""); retryFn = fn; setLoad("fail", /^(off|nonet)$/.test(netState) ? "" : e.message);
 }
 $("pvRetry").onclick = () => { const f = retryFn; retryFn = null; if (f) f(); };
-function showChoose() { stopPvArr(); setLoad(""); $("pvMsg").textContent = ""; $("pvChoose").hidden = false; $("pvDetail").hidden = true; $("pvActions").hidden = true; if (!cur.soon && !cur.soonBusy) loadSoon(); renderChoose(); $("pvChoose").scrollTop = cur.seenTop || 0; }
+function showChoose() { stopPvArr(); setLoad(""); $("pvMsg").textContent = ""; $("pvChoose").hidden = false; $("pvDetail").hidden = true; $("pvActions").hidden = true; if (!cur.soon && !cur.soonBusy) loadSoon(); else if (!cur.soonBusy) soonSort();   // 눌러 본 길의 걷는 시간이 바뀌었으면 순서·이름표도 다시
+  renderChoose(); $("pvChoose").scrollTop = cur.seenTop || 0; }
 function showDetail() { setLoad(""); $("pvMsg").textContent = ""; $("pvChoose").hidden = true; $("pvDetail").hidden = false; $("pvActions").hidden = false; }
 // 고르기 쉽게 덜어내요(12-24): 갈아타기 2번 이상은 다른 길이 없을 때만, 노선과 타고 내리는 곳이 모두 같은 길은 가장 빠른 것 한 장만
 function trimRoutes(list) {
@@ -2430,7 +2435,7 @@ async function loadRoute(ri, direct) {
       if (!API_BASE) throw new Error("연습 모드에서는 대중교통이 없어요.");
       const data = await api("/transit", { sx: cur.from.x, sy: cur.from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name }, true);
       if (my !== routeSeq) return false;
-      cur.routes = trimRoutes(data.routes || []); cur.kind = "all"; cur.allShown = false; cur.seenTop = 0; cur.soon = null; cur.sortBy = "fast"; soonSort();
+      cur.routes = trimRoutes(data.routes || []); cur.routes.forEach(guessWalk); cur.walkFull = !!data.walkFull; cur.walkGot = new Map(); cur.kind = "all"; cur.allShown = false; cur.seenTop = 0; cur.soon = null; cur.sortBy = "fast"; soonSort();
       if (!cur.routes.length) throw new Error("대중교통 경로가 없어요.");
       tripRouted = true;
       track("route", { mode: "transit", result: "ok", n_results: cur.routes.length, minutes: cur.routes[0].totalMinutes });
@@ -2450,7 +2455,7 @@ function useRoute(data) {
   const path = data.path && data.path.length ? data.path : data.steps.flatMap(s => s.path || []);
   Object.assign(cur, { steps: data.steps, i: 0, bearing: data.startBearing ?? null, path, minutes: data.totalMinutes, meters: data.totalMeters });
   $("pvMsg").textContent = "";
-  $("pvTime").textContent = minText(data.totalMinutes);
+  $("pvTime").textContent = minText(data.totalMinutes); $("pvEta").textContent = "";
   const walk = cur.mode !== "transit";
   const extra = walk ? [distText(data.totalMeters), data.crossings != null ? (data.crossings ? `길 건너기 ${data.crossings}번` : "길 안 건너요") : ""] : [];
   $("pvDist").textContent = extra.filter(Boolean).join(" · ");
@@ -2520,17 +2525,17 @@ function renderLegs(r) {
     }
     $("pvSteps").appendChild(li);
   });
-  showWait(r, legs, first, null);
+  const c = soonOf(r); showWait(r, legs, first, !c || c.miss ? null : c.end ? "end" : c.sec);   // 고르기 화면에서 받은 시간 그대로 시작해요
 }
-// 전체 시간에 첫 차를 기다리는 시간을 넣어요(12-24). sec: 탈 수 있는 첫 차가 올 때까지 남은 초(모르면 null → 카카오 시간 그대로).
+// 전체 시간에 첫 차를 기다리는 시간을 넣어요(12-24). sec: 탈 수 있는 첫 차가 올 때까지 남은 초(모르면 null → 평소 기다리는 시간, "end"면 운행이 끝나서 카카오 시간 그대로).
 // 카카오 시간에 이미 든 기다리는 시간(전체 − 구간의 합)과 두 번 더하지 않게, 모자란 만큼만 더해요.
 function showWait(r, legs, first, sec) {
   const known = legs.every(l => l.min), sum = l => l.reduce((n, x) => n + x.min, 0);
-  const had = Math.max(0, (r.totalMinutes || 0) - sum(legs)), need = known && sec != null ? Math.round(sec / 60) - sum(legs.slice(0, first)) : 0;
+  const had = Math.max(0, (r.totalMinutes || 0) - sum(legs)), ride = legs[first] && legs[first].s, now = typeof sec === "number";
+  const need = known && now ? Math.round(sec / 60) - sum(legs.slice(0, first)) : sec === "end" ? 0 : (known ? had : 0) + usualWait(ride, known ? had : 0);
   const wait = Math.max(had, need), total = r.totalMinutes ? r.totalMinutes + wait - had : r.totalMinutes;
   const set = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
-  set("pvTime", minText(total));
-  $("pvWait").hidden = !(known && wait >= 2); set("pvWait", known && wait >= 2 ? `기다리는 시간 약 ${wait}분이 들어 있어요` : "");
+  set("pvTime", minText(total)); set("pvEta", now && total ? etaText(total) : "");
 }
 /* 대중교통 종류 고르기(12-24 사용자와 정함): 탭 네 칸은 어르신이 헷갈려서 버튼 하나 + 창. 처음 3개만 보이고 [더 보기]로 펴요. */
 const KIND_NAME = { all: "전체", bus: "버스만", subway: "지하철만", both: "버스 + 지하철" }, FIRST_ROUTES = 3;
@@ -2545,13 +2550,14 @@ function renderChoose() {
   const box = $("pvRoutes"); box.innerHTML = "";
   const kind = cur.kind || "all"; $("orderT").textContent = (kind === "all" ? "" : KIND_NAME[kind] + " · ") + SORTS[cur.sortBy || "fast"];
   const order = cur.allShown || (cur.soonBusy && !cur.soon) ? cur.order : soonHead(), top = order[0], list = order.map(k => ({ r: cur.routes[k], k })), left = cur.allShown ? 0 : Math.max(0, list.length - FIRST_ROUTES);
+  $("allEnd").hidden = cur.soonBusy || !list.length || !list.every(({ r }) => (soonOf(r) || {}).end);
   $("routesMore").hidden = !left; $("routesMore").textContent = `더 보기 (${left}개)`;
   list.slice(0, list.length - left).forEach(({ r, k }) => {
     const b = document.createElement("div"); b.setAttribute("role", "button"); b.tabIndex = 0;   // 안에 [다시 확인] 버튼이 있어서 button 대신
-    b.className = "rbig" + (k === top ? " best" : "");
-    const soon = soonOf(r), tags = cur.soonBusy ? [] : (cur.tags[k] || []).slice(0, 1);
-    b.innerHTML = `${tags.length ? `<div class="tagrow">${tags.map(x => `<span>${x}</span>`).join("")}</div>` : ""}<div class="t"><span></span></div><div class="strip"></div><div class="info"></div>`;
-    b.querySelector(".t span").textContent = (r.totalMinutes ? "약 " : "") + minText(soonTotal(r, soon));   // 고르면 실제 걷는 길로 다시 계산해서 조금 달라질 수 있어요
+    const soon = soonOf(r), tags = cur.soonBusy ? [] : cur.tags[k] || [], end = !cur.soonBusy && soon && soon.end;
+    b.className = "rbig" + (k === top && !end ? " best" : "") + (end ? " ended" : "");
+    b.innerHTML = `${tags.length ? `<div class="tagrow">${tags.map(x => `<span>${x}</span>`).join("")}</div>` : ""}<div class="t"><span></span><small></small></div><div class="strip"></div><div class="info"></div>`;
+    b.querySelector(".t span").textContent = (r.totalMinutes ? "약 " : "") + minText(soonTotal(r, soon)); b.querySelector(".t small").textContent = !cur.soonBusy && soon && soon.sec != null && r.totalMinutes ? etaText(soonTotal(r, soon)) : "";   // 고르면 실제 걷는 길로 다시 계산해서 조금 달라질 수 있어요
     const strip = b.querySelector(".strip"), legs = legsOf(r);
     strip.classList.toggle("mid", legs.length > 3); strip.classList.toggle("many", legs.length > 5 || legs.filter(l => l.ride).length > 2);
     legs.forEach(l => {
@@ -2564,9 +2570,9 @@ function renderChoose() {
       c.append(top, m); strip.append(c);
     });
     b.querySelector(".info").textContent = [`총 걷기 ${walkAll(r)}분`, r.transfers ? `갈아타기 ${r.transfers}번` : "갈아타기 없음"].filter(Boolean).join(" · ");
-    const say = soonLine(r, soon, k === top);
+    const say = soonLine(r, soon);
     if (say) {
-      const n = document.createElement("div"), s = document.createElement("span"); n.className = "soon" + (soon && !soon.miss ? "" : " miss"); s.textContent = say; n.append(s);
+      const n = document.createElement("div"), s = document.createElement("span"); n.className = "soon" + (soon && soon.sec != null ? "" : " miss"); s.textContent = say; n.append(s);
       if (k === top && !cur.soonBusy) { const re = document.createElement("button"); re.type = "button"; re.className = "re"; re.textContent = "↻"; re.setAttribute("aria-label", "버스와 열차 시간 다시 확인"); re.onclick = e => { e.stopPropagation(); track("soon_refresh"); loadSoon(); renderChoose(); }; n.append(re); }
       b.insertBefore(n, b.querySelector(".info"));
     }
@@ -2585,15 +2591,24 @@ async function pickRoute(ri) {
 }
 // 대중교통 경로 속 직선 걷기 구간 → 실제 길 단계들로 바꿔요. 바꾼 게 있으면 true.
 // 첫 단계(s)에 구간 전체 선을 담고, 나머지(sub)는 미리보기 목록에서 숨겨요. 실패하면 직선 그대로 두고 안내 문구를 바꿔요.
-async function walkLegs(r) {
+const straightLegs = r => r.steps.map((s, k) => ({ s, k })).filter(({ s }) => s.mode === "walk" && s.turn !== "arrive" && (s.path || []).length <= 2 && s.meters > 20 && (s.path || []).length);
+// 직선으로 잰 걷기는 실제보다 짧아서 1.2배로 어림해요(v.43). 실제 길을 받으면 그 시간으로 바꿔요
+function guessWalk(r) { straightLegs(r).forEach(({ s }) => { if (!s.minutes) return; const m = Math.round(s.minutes * WALK_GUESS); if (r.totalMinutes) r.totalMinutes += m - s.minutes; s.minutes = m; }); }
+// 같은 길을 두 번 안 받아요: 받는 중이면 함께 기다리고, 여러 경로가 같은 구간을 걸으면 한 번만
+function walkOne(c, a, b) {
+  const got = c.walkGot = c.walkGot || new Map(), key = [a, b, walkPref()].join("|");
+  if (!got.has(key)) { const p = api("/walk", { sx: a[0], sy: a[1], ex: b[0], ey: b[1], name: "다음 장소", pref: walkPref() }); got.set(key, p); p.catch(() => got.delete(key)); }
+  return got.get(key);
+}
+function walkLegs(r) { return r.walkP || (r.walkP = walkLegsRun(r).finally(() => { r.walkP = null; })); }
+async function walkLegsRun(r) {
   if (r.walked || !API_BASE) return false;
-  r.walked = true;
-  const legs = r.steps.map((s, k) => ({ s, k })).filter(({ s }) => s.mode === "walk" && s.turn !== "arrive" && (s.path || []).length <= 2 && s.meters > 20 && (s.path || []).length);
-  if (!legs.length) return false;
+  const c = cur, legs = straightLegs(r);
+  if (!legs.length) { r.walked = true; return false; }
   const done = await Promise.all(legs.map(async ({ s }) => {
     const a = s.path[0], b = s.path[s.path.length - 1];
     try {
-      const d = await api("/walk", { sx: a[0], sy: a[1], ex: b[0], ey: b[1], name: "다음 장소", pref: walkPref() });
+      const d = await walkOne(c, a, b);
       // 꺾는 곳 없는 짧은 길은 카카오가 '도착' 단계 하나만 줘요 → 그 단계를 '앞으로 걷기'로 써요(12-15 모의 테스트에서 찾음)
       let ws = (d.steps || []).filter(w => w.turn !== "arrive");
       if (!ws.length && (d.steps || []).length) ws = [{ ...d.steps[0], turn: "straight", text: `${d.steps[0].meters}m 앞으로 걷기` }];
@@ -2601,13 +2616,13 @@ async function walkLegs(r) {
       const meters = d.totalMeters || ws.reduce((n, w) => n + (w.meters || 0), 0), minutes = d.totalMinutes || Math.max(1, Math.ceil(meters / 67));
       return ws.map((w, n) => ({ ...w, mode: "walk", path: n ? [] : d.path, ...(n ? { sub: true } : { legText: s.text.replace(/^\d+m/, meters + "m"), legMark: s.landmark, legMin: minutes, legMeters: meters }) }));
     } catch (e) {
-      return [{ ...s, rough: true, legMark: s.landmark, landmark: `${s.landmark} · 정확한 길을 못 불러왔어요. 주변 안내판을 보며 가세요` }];
+      const mark = s.rough ? s.legMark : s.landmark; return [{ ...s, rough: true, legMark: mark, landmark: `${mark} · 정확한 길을 못 불러왔어요. 주변 안내판을 보며 가세요` }];
     }
   }));
   const out = [];
   r.steps.forEach((s, k) => { const n = legs.findIndex(l => l.k === k); if (n < 0) out.push(s); else out.push(...done[n]); });
   legs.forEach(({ s }, n) => { const h = done[n][0]; if (h.legMin) { r.totalMinutes = Math.max(1, r.totalMinutes + h.legMin - (s.minutes || 0)); r.walkMeters = Math.max(0, r.walkMeters + h.legMeters - (s.meters || 0)); } });
-  r.steps = out;
+  r.steps = out; r.walked = !done.some(d => d[0].rough);   // 못 받은 길은 눌렀을 때 다시 받아 봐요
   return true;
 }
 $("pvOther").onclick = () => showChoose();
@@ -2862,7 +2877,7 @@ $("prefModal").onclick = e => { if (e.target === $("prefModal")) closePrefs(); }
 /* ===== 지금 탈 수 있는 빠른 순서 (12-24 어머니 인터뷰) =====
    카카오 순서 1등 버스가 35분 뒤에 오기도 해서, 버스·열차가 오는 시간을 더해 지금 출발하면 빨리 도착하는 순으로 보여 줘요.
    카드는 바로 보여 주고(평소 걸리는 시간 순), 시간을 다 받으면 한 번만 순서를 바꿔요. 그 뒤로는 [다시 확인]을 눌러야 바뀌어요. */
-const SOON_STOPS = 6, SOON_WAIT = 15000, SOON_CALM = 1000;
+const SOON_STOPS = 6, SOON_MORE = 12, SOON_WAIT = 15000, SOON_CALM = 1000;
 let soonTouch = 0;   // 화면을 만진 때: 누르려는 순간에 카드 자리가 바뀌지 않게
 const soonKey = s => s.mode === "bus" ? `b|${s.x}|${s.y}` : `s|${s.board}|${s.line}|${s.next || ""}`;
 const soonLines = s => String(s.line || "").split("·").map(n => n.trim()).filter(Boolean);
@@ -2872,35 +2887,45 @@ function firstRide(r) {
   const walk = before.reduce((n, l) => { const m = l.s.legMeters || l.s.meters || 0; return n + Math.max(l.min, m ? walkMins(m) : 0); }, 0);
   return { legs, k, s: legs[k].s, min, walk };
 }
-// 탈 차: { sec, line } / 지금 오는 차는 모두 놓침: { miss: true } / 모르면 null
+// 탈 차: { sec, line } / 지금 오는 차는 모두 놓침: { miss: true } / 첫 버스가 모두 운행이 끝남: { end: true } / 모르면 null
 function soonOf(r) {
   const f = firstRide(r), d = f && cur.soon && cur.soon.got[soonKey(f.s)]; if (!d) return null;
   const mine = soonLines(f.s), bus = f.s.mode === "bus", gone = (Date.now() - d.at) / 1000;
   const list = d.trains.filter(t => t.sec != null && (!bus || !t.line || mine.includes(String(t.line)))).map(t => ({ sec: t.sec - gone, line: t.line })).filter(t => t.sec >= 0).sort((a, b) => a.sec - b.sec);
-  if (!list.length) return null;
+  if (!list.length) return busEnded(f.s, d) ? { end: true } : null;
   return list.find(t => t.sec >= (f.walk ? f.walk * 60 + CATCH_EXTRA_S : 0)) || { miss: true };
 }
+// 타는 번호가 모두 '운행 끝남'인지(서울 버스만 알려 줘요)
+const busEnded = (s, a) => s.mode === "bus" && !!(a && a.ended && a.ended.length) && soonLines(s).every(n => a.ended.includes(n));
+/* 오는 시간을 모르면 평소 기다리는 시간을 더해요(v.43): 버스 10분, 지하철 5분. 카카오 시간에 이미 든 기다림(had)은 빼고 모자란 만큼만 */
+const USUAL_WAIT = { bus: 10, subway: 5 };
+const usualWait = (s, had) => Math.max(0, ((s && USUAL_WAIT[s.mode]) || 0) - had);
+// 밤 11시~새벽 5시: 끊긴 지하철이 맨 위에 오지 않게, 오는 시간을 아는 길 먼저
+const nightNow = () => { const h = window.__hour ?? new Date(Date.now()).getHours(); return h >= 23 || h < 5; };
+// "(오후 2:44 도착)", 밤 12시대는 "(새벽 00:12 도착)"
+function etaText(min) { const d = new Date(Date.now() + min * 60000), h = d.getHours(); return `(${h < 6 ? "새벽" : h < 12 ? "오전" : "오후"} ${h ? h % 12 || 12 : "00"}:${String(d.getMinutes()).padStart(2, "0")} 도착)`; }
 // 기다리는 시간까지 넣은 전체 시간(카카오 시간에 이미 든 기다림과 두 번 더하지 않아요)
 function soonTotal(r, c = soonOf(r)) {
-  if (!c || c.miss || !r.totalMinutes) return r.totalMinutes;
-  const f = firstRide(r), had = f.legs.every(l => l.min) ? Math.max(0, r.totalMinutes - f.legs.reduce((n, l) => n + l.min, 0)) : 0;
+  const f = firstRide(r); if (!f || !r.totalMinutes || (c && c.end)) return r.totalMinutes;
+  const had = f.legs.every(l => l.min) ? Math.max(0, r.totalMinutes - f.legs.reduce((n, l) => n + l.min, 0)) : 0;
+  if (!c || c.miss) return r.totalMinutes + usualWait(f.s, had);
   return r.totalMinutes + Math.max(had, Math.round(c.sec / 60) - f.min) - had;
 }
 const SORTS = { fast: "빨리 도착하는 순", walk: "덜 걷는 순", swap: "덜 갈아타는 순" };
 const walkAll = r => legsOf(r).filter(l => !l.ride).reduce((n, l) => n + l.min, 0);
 /* 순서와 이름표를 정해요(길을 찾았을 때, 시간을 다 받았을 때, 탈것·순서를 고를 때만).
-   묶음: 0 탈 차를 아는 경로 → 1 모르는 경로 → 2 지금 오는 차를 놓치는 경로 */
+   묶음: 0 탈 차를 아는 경로와 모르는 경로(밤에는 모르는 경로가 1) → 2 지금 오는 차를 놓치는 경로 → 3 운행이 끝난 경로 */
 function soonSort() {
-  const kind = cur.kind || "all", by = cur.sortBy || "fast";
-  const all = cur.routes.map((r, k) => { const c = soonOf(r); return { k, r, g: !c ? 1 : c.miss ? 2 : 0, t: soonTotal(r, c) || 1e9, w: walkAll(r), n: r.transfers || 0 }; }).filter(x => kind === "all" || kindOf(x.r) === kind);
+  const kind = cur.kind || "all", by = cur.sortBy || "fast", night = nightNow();
+  const all = cur.routes.map((r, k) => { const c = soonOf(r); return { k, r, g: !c ? (night ? 1 : 0) : c.end ? 3 : c.miss ? 2 : 0, known: !!c && c.sec != null, t: soonTotal(r, c) || 1e9, w: walkAll(r), n: r.transfers || 0 }; }).filter(x => kind === "all" || kindOf(x.r) === kind);
   const T = (a, b) => a.t - b.t || a.n - b.n || a.k - b.k, W = (a, b) => a.w - b.w || T(a, b), N = (a, b) => a.n - b.n || T(a, b), out = [];
-  for (const g of [0, 1, 2]) {
+  for (const g of [0, 1, 2, 3]) {
     out.push(...all.filter(x => x.g === g).sort(by === "walk" ? W : by === "swap" ? N : T));
   }
   cur.order = out.map(x => x.k); cur.tags = {};
-  const can = out.filter(x => x.g < 2), good = can.length ? can : out, G = (a, b) => a.g - b.g || T(a, b), tag = (x, s) => { if (x) (cur.tags[x.k] = cur.tags[x.k] || []).push(s); };
+  const can = out.filter(x => x.g < 2), good = can.length ? can : out.filter(x => x.g < 3), G = (a, b) => a.g - b.g || T(a, b), tag = (x, s) => { if (x) (cur.tags[x.k] = cur.tags[x.k] || []).push(s); };
   if (good.length < 2) return;
-  if (good.some(x => x.g === 0)) tag([...good].sort(G)[0], "지금 가장 빨라요");
+  const top = [...good].sort(G)[0]; if (top.known) tag(top, "가장 빨리 도착해요");
   if (good.some(x => x.w !== good[0].w)) tag([...good].sort((a, b) => a.w - b.w || G(a, b))[0], "가장 덜 걸어요");
   if (good.some(x => x.n)) tag(good.filter(x => !x.n).sort(G)[0], "한 번에 가요");
 }
@@ -2924,34 +2949,60 @@ $("orderBtn").onclick = openOrder;
 $("sortOk").onclick = () => {
   $("sortModal").hidden = true; if (sortPick === (cur.sortBy || "fast") && ridePick === (cur.kind || "all")) return;
   if (sortPick !== (cur.sortBy || "fast")) track("route_sort", { extra: { by: sortPick } });
-  cur.sortBy = sortPick; cur.kind = ridePick; cur.allShown = false; soonSort(); renderChoose(); $("pvChoose").scrollTop = 0;
+  cur.sortBy = sortPick; cur.kind = ridePick; cur.allShown = false; soonSort(); if (!cur.soonBusy && cur.soon && headLeft(cur).length) reWalk(); renderChoose(); $("pvChoose").scrollTop = 0;
 };
 $("sortModal").onclick = e => { if (e.target === $("sortModal")) $("sortModal").hidden = true; };
-function soonLine(r, c, first) {   // first: 맨 앞 카드(시간을 못 받았을 때 알려 주고 [다시 확인]을 둬요)
+function soonLine(r, c) {
   const f = firstRide(r); if (!f) return "";
   const bus = f.s.mode === "bus", what = bus ? "버스" : "열차";
   if (cur.soonBusy) return bus || inCapital(f.s) ? `🕒 ${what} 시간을 확인하고 있어요` : "";
-  if (!c) return first && (bus || inCapital(f.s)) ? `🕒 ${what} 시간을 알 수 없어요` : "";
+  if (!c) return cur.soon ? `🕒 ${what} 시간을 알 수 없어요` : "";
+  if (c.end) return "🕒 오늘 버스 운행이 끝났어요";
   if (c.miss) return `🕒 지금 오는 ${what}는 타기 어려워요`;
   const who = bus ? (c.line ? c.line + "번 버스가" : "버스가") : f.s.line + " 열차가", m = Math.round(c.sec / 60);
   return `🕒 ${who} ${m < 1 ? "곧 와요" : m + "분 뒤에 와요"}`;
 }
+/* 처음 보이는 3개는 실제 걷는 길을 받아, 그 시간으로 순서를 정해요(v.43). 순서가 바뀌어 새 길이 들어오면 그 길도 받아요(3번까지).
+   8초 안에 못 받거나 오늘 걷기 길찾기를 많이 썼으면(서버가 walkFull로 알려 줘요) 1.2배로 어림한 시간 그대로 */
+const HEAD_WAIT = 8000, WALK_GUESS = 1.2;
+const headLeft = c => c.walkFull ? [] : soonHead().slice(0, FIRST_ROUTES).map(k => c.routes[k]).filter(r => !r.walked && straightLegs(r).length);
+async function walkHead(c, mine) {
+  let late = false; const stop = new Promise(r => setTimeout(() => { late = true; r(); }, window.__headWait || HEAD_WAIT));
+  for (let n = 0; n < 3 && mine() && !late; n++) {
+    soonSort(); const left = headLeft(c); if (!left.length) return;
+    await Promise.race([Promise.all(left.map(walkLegs)), stop]);
+    if (left.some(r => !r.walked)) { if (mine()) track("walk_guess", { extra: { why: late ? "late" : "error" } }); return; }
+  }
+}
+async function reWalk() {   // [바꾸기]로 보이는 3개가 바뀌었을 때
+  const c = cur, run = c.soonRun = {}, mine = () => c === cur && c.soonRun === run; c.soonBusy = true;
+  await walkHead(c, mine); await soonCalm(mine); if (!mine()) return;
+  c.soonBusy = false; soonSort(); if (!$("pvChoose").hidden) renderChoose();
+}
+async function soonCalm(mine) { while (mine() && Date.now() - soonTouch < SOON_CALM) await new Promise(r => setTimeout(r, 200)); }
 async function loadSoon() {
-  const c = cur, run = c.soonRun = {}, groups = new Map(), sleep = ms => new Promise(r => setTimeout(r, ms));
-  c.routes.forEach(r => {
-    const f = firstRide(r); if (!f || (f.s.mode === "subway" && !inCapital(f.s))) return;
-    const k = soonKey(f.s); if (!groups.has(k)) { if (groups.size >= SOON_STOPS) return; groups.set(k, { s: f.s, lines: new Set() }); }
-    soonLines(f.s).forEach(n => groups.get(k).lines.add(n));
-  });
+  const c = cur, run = c.soonRun = {}, sleep = ms => new Promise(r => setTimeout(r, ms)), asked = new Set();
+  // 아직 안 물어본 정류장·역을 순서대로 max곳까지. 같은 정류장의 번호는 한꺼번에 물어요
+  const stopsOf = (order, max) => {
+    const groups = new Map();
+    order.forEach(k => { const f = firstRide(c.routes[k]); if (!f || (f.s.mode === "subway" && !inCapital(f.s))) return; const key = soonKey(f.s); if (!asked.has(key) && !groups.has(key) && groups.size < max) groups.set(key, { s: f.s, lines: new Set() }); });
+    c.routes.forEach(r => { const f = firstRide(r), g = f && groups.get(soonKey(f.s)); if (g) soonLines(f.s).forEach(n => g.lines.add(n)); });
+    groups.forEach((_, k) => asked.add(k)); return groups;
+  }, groups = stopsOf(soonHead(), SOON_STOPS);
   const mine = () => c === cur && c.soonRun === run, got = {};
-  c.soonBusy = groups.size > 0;
-  await Promise.all([...groups].map(async ([k, g]) => {
-    const t = await Promise.race([getArrival(g.s.mode === "bus" ? { ...g.s, line: [...g.lines].join("·") } : g.s, true), sleep(SOON_WAIT)]);
-    if (t && t.trains.some(x => x.sec != null)) got[k] = t;
+  c.soonBusy = groups.size > 0 || headLeft(c).length > 0;
+  const until = Date.now() + SOON_WAIT, ask = list => Promise.all([...list].map(async ([k, g]) => {
+    const t = await Promise.race([getArrival(g.s.mode === "bus" ? { ...g.s, line: [...g.lines].join("·") } : g.s, true), sleep(Math.max(0, until - Date.now()))]);
+    if (t && (t.trains.some(x => x.sec != null) || (t.ended && t.ended.length))) got[k] = t;
   }));
-  while (mine() && Date.now() - soonTouch < SOON_CALM) await sleep(200);
+  await ask(groups);
   if (!mine()) return;
-  c.soon = { got, at: Date.now() }; c.soonBusy = false; soonSort();
+  c.soon = { got, at: Date.now() };
+  // 순서를 정했더니 처음 3개에 안 물어본 곳이 들어왔으면 더 물어요(끝난 버스가 뒤로 가면 새 길이 올라와요)
+  while (mine() && asked.size < SOON_MORE && Date.now() < until) { soonSort(); const more = stopsOf(soonHead().slice(0, FIRST_ROUTES), SOON_MORE - asked.size); if (!more.size) break; await ask(more); }
+  if (!mine()) return;
+  await walkHead(c, mine); await soonCalm(mine); if (!mine()) return;
+  c.soonBusy = false; soonSort();
   if (!$("pvChoose").hidden) renderChoose();
 }
 const soonAny = () => !!(cur.soon && Object.keys(cur.soon.got).length);
@@ -3060,7 +3111,7 @@ async function getArrival(s, calm) {   // calm: 뒤에서 조용히(느리다는
       ? await api("/arrival", { mode: "bus", x: s.x, y: s.y, lines: (s.line || "").split("·").join(",") }, calm)
       : await api("/arrival", { mode: "subway", station: s.board, line: s.line, next: s.next || "" }, calm);
     if (d.available === false) return "";
-    return { text: d.text || "도착 정보가 아직 없어요", trains: Array.isArray(d.trains) ? d.trains : [], at: Date.now() };
+    return { text: d.text || "도착 정보가 아직 없어요", trains: Array.isArray(d.trains) ? d.trains : [], ended: Array.isArray(d.ended) ? d.ended : [], at: Date.now() };
   } catch (e) { return ""; }
 }
 /* 열차 도착 시간을 1초마다 줄여 보여 줘요(12-17 현장 테스트 2차). 1분 안이면 "곧 도착".
@@ -3072,6 +3123,8 @@ function catchable(a, walkMin) {   // { sec: 지금부터 남은 초, ... } 또�
   const gone = (Date.now() - a.at) / 1000, x = a.trains.find(x => x.sec != null && x.sec - gone >= walkMin * 60 + CATCH_EXTRA_S);
   return x ? { ...x, sec: x.sec - gone } : null;
 }
+// 걷지 않고 바로 타는 곳: 지금 오는 첫 차(카드와 같은 시간이 되게, v.43)
+function nextTrain(a) { const gone = (Date.now() - a.at) / 1000, l = a.trains.filter(x => x.sec != null && x.sec - gone >= 0).map(x => x.sec - gone); return l.length ? { sec: Math.min(...l) } : null; }
 // 오는 차 두 대: "1분 후, 그다음 5분 후", 버스는 "721번 9분 후, 그다음 19분 후"(다른 번호면 번호도). 남은 초를 모르면 ""
 function twoTimes(s, a) {
   const gone = (Date.now() - a.at) / 1000, bus = s.mode === "bus", say = x => x.sec - gone <= 60 ? "곧 도착" : `${Math.round((x.sec - gone) / 60)}분\u00a0후`;   // 분과 후 사이에서 줄이 안 끊기게
@@ -3084,9 +3137,15 @@ function arrText(s, a, walkMin) {
   const gone = (Date.now() - a.at) / 1000, bus = s.mode === "bus", line = bus ? "" : s.line + " ", kind = bus ? "버스" : "열차";
   if (walkMin != null && a.trains.some(x => x.sec != null)) {
     const ok = catchable(a, walkMin);
-    if (ok) return `${Math.round(ok.sec / 60)}분 뒤 ${bus && ok.line ? ok.line + "번 버스" : kind}가 와요`;   // 걸어가서 탈 수 있는 차
+    if (ok) {   // 걸어가서 탈 수 있는 차. 타는 번호가 하나면 그다음 차까지 "5분 뒤, 15분 뒤에 와요"(v.43)
+      const m = Math.round(ok.sec / 60), many = bus && String(s.line || "").split("·").length > 1;
+      if (many) return `${m}분 뒤 ${ok.line ? ok.line + "번 버스" : kind}가 와요`;
+      const next = a.trains.filter(x => x.sec != null).map(x => Math.round((x.sec - gone) / 60)).filter(x => x > m).sort((p, q) => p - q)[0];
+      return `${m}분\u00a0뒤${next ? `, ${next}분\u00a0뒤` : ""}에 와요`;
+    }
   }
   const two = twoTimes(s, a); if (two) return (bus ? "" : `${line}열차 `) + two;   // 아직 모르면 실제로 오는 두 대(12-24)
+  if (busEnded(s, a)) return "오늘 버스 운행이 끝났어요";
   if (bus) return String(a.text).replace(/정거장 전/g, "정류장 전");   // 버스는 정류장, 지하철은 정거장(12-24)
   const list = a.trains.map(x => x.sec == null ? x : { sec: x.sec - gone, text: x.sec - gone <= 60 ? "곧 도착" : `${Math.round((x.sec - gone) / 60)}분 후` })
     .filter(x => !(x.sec != null && x.sec < -30));
@@ -3110,7 +3169,7 @@ function stopPvArr() { clearInterval(pvArrTimer); clearTimeout(pvArrAgain); pvAr
 function paintPv() {   // walk: 탈 곳까지 걷는 시간(분), onArr: 탈 수 있는 차가 오는 초를 알려 줘요(도착 시각에 기다리는 시간을 넣게)
   const p = pvArr, w = p.walk > 0 ? p.walk : null, v = "🕒 " + arrText(p.s, p.a, w);
   if (p.el.textContent !== v) p.el.textContent = v;
-  const ok = w != null && catchable(p.a, w); if (p.onArr) p.onArr(ok ? ok.sec : null);
+  const ok = w != null ? catchable(p.a, w) : nextTrain(p.a); if (p.onArr) p.onArr(ok ? ok.sec : busEnded(p.s, p.a) ? "end" : null);
 }
 // walk: 탈 곳까지 걷는 시간(분). 화면에 보이는 걷기 시간과 같아요(거리로 센 것이 더 길면 그쪽, 12-24)
 function startPvArr(s, box, walk, onArr) {
@@ -4549,7 +4608,7 @@ function placeTour() {
   const el = tourWait || (s.last && tourEnd) ? null : tourEl(s), h = $("coachHole"), b = $("coachBub");
   $("coach").classList.toggle("nohole", !el); h.hidden = !el;
   if (!el) { b.style.bottom = ""; b.style.top = "34%"; $("coachHand").hidden = true; $("coach").classList.remove("bot-top"); return; }   // 가리킬 곳이 없으면 가운데에 글만
-  const r = el.getBoundingClientRect(), pad = 6, vh = window.innerHeight, vw = window.innerWidth, gap = 64;
+  const r = el.getBoundingClientRect(), pad = 6, vh = window.innerHeight, vw = window.innerWidth, gap = s.tap ? 92 : 64;
   const round = Math.abs(r.width - r.height) < 10 && r.width < 90;   // 마이크 같은 동그란 버튼
   Object.assign(h.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px", borderRadius: round ? "50%" : "16px" });
   $("coach").classList.toggle("bot-top", r.bottom > vh - 200);   // 누를 곳이 맨 아래면 [다음]·점·건너뛰기를 위로 올려 가리지 않게
@@ -4561,8 +4620,9 @@ function placeTour() {
   const sy = below ? br.top - 8 : br.bottom + 8, ey = below ? r.bottom + pad + 10 : r.top - pad - 10;
   const cx = (sx + hx) / 2 + (hx < vw / 2 ? -40 : 40), cy = (sy + ey) / 2;
   $("coachPath").setAttribute("d", `M${sx} ${sy} Q ${cx} ${cy} ${hx} ${ey}`);
-  // 손가락: 누르는 칸 한가운데쯤
-  if (s.tap && !tourWait) Object.assign($("coachHand").style, { left: (r.left + r.width * (r.width > 200 ? .72 : .5) - 14) + "px", top: (r.top + r.height / 2 - 8) + "px" });
+  // 손가락: 칸 아래 끝을 가리켜 글자를 안 가려요(v.43). 아래에 자리가 없으면 칸 오른쪽 끝
+  const low = vh - r.bottom > 90;
+  if (s.tap && !tourWait) Object.assign($("coachHand").style, { left: (r.left + r.width * (low ? .5 : .86) - 20) + "px", top: (low ? r.bottom - 6 : r.top + r.height / 2 - 8) + "px" });
 }
 function nextTour() { if (tourAt < 0) return; tourAt++; if (tourAt >= TOUR.length) endTour(true); else drawTour(); }
 $("coachNext").onclick = e => { e.stopPropagation(); if (TOUR[tourAt] && TOUR[tourAt].last) endTour(true); else nextTour(); };
@@ -4627,7 +4687,7 @@ restoreTrip();
 if (SIM) window.__sim = {
   api: API_BASE, cur: () => cur, here: () => hereText, mode: () => planMode,
   go: d => { dest = { ...d, src: "search" }; renderHome(); return goPreview(); },
-  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime, paintStops, under: underTick, me: mePos, arr: refreshArrival, arrStart: startArrival, addr: setAddr, order: orderPlaces, fixStops, rideOf, train: trackTrain, find: () => findTrain(), wait: showWait, soon: { set: g => { if (g) { Object.values(g).forEach(d => { d.at = Date.now(); }); cur.soon = { got: g, at: Date.now() }; cur.soonBusy = false; } else cur.soon = null; soonSort(); renderChoose(); }, draw: () => renderChoose() }, reroute, hold: () => hold, keep: () => keep, tick: keepTick,
+  heading: h => onOrient({ webkitCompassHeading: h }), resetNotices, rideByTime, paintStops, under: underTick, me: mePos, arr: refreshArrival, arrStart: startArrival, addr: setAddr, order: orderPlaces, fixStops, rideOf, train: trackTrain, find: () => findTrain(), wait: showWait, arrText, eta: etaText, soon: { set: g => { if (g) { Object.values(g).forEach(d => { d.at = Date.now(); }); cur.soon = { got: g, at: Date.now() }; cur.soonBusy = false; } else cur.soon = null; soonSort(); renderChoose(); }, draw: () => renderChoose() }, reroute, hold: () => hold, keep: () => keep, tick: keepTick,
 };
 }
 </script>
