@@ -351,6 +351,11 @@
   .pick-head button { font-size: 16px; color: var(--muted); padding: 8px 0 8px 12px; min-height: 48px; }
   .sort-note { padding: 8px 16px 2px; font-size: 16px; font-weight: 700; color: var(--sub); }   /* 목록 순서: 가까운 순 / 정확도순 */
   .pick-head + .item { border-top: 1px solid var(--line); }
+  .ask-head { padding: 18px 16px 14px; word-break: keep-all; }   /* 같은 이름이 여러 곳일 때 되묻기(정책서 02) */
+  .ask-head b { display: block; font-size: 24px; font-weight: 800; line-height: 1.3; color: var(--ink); }
+  .ask-head span { display: block; margin-top: 4px; font-size: 18px; font-weight: 500; line-height: 1.4; color: var(--sub); }
+  .ask-head + .item { border-top: 1px solid var(--line); }
+  .item small strong { font-size: 18px; font-weight: 700; color: var(--primary-strong); }
   .quick { position: absolute; left: 12px; top: 12px; z-index: 3; }
   .pick-card { z-index: 4; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   .pick-card b { display: block; font-size: 24px; font-weight: 800; }
@@ -1396,7 +1401,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-25.47";
+const APP_VER = "2026-12-28.48";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1911,6 +1916,20 @@ function parseNear(raw) {
   return null;
 }
 function nearHead(text) { const h = document.createElement("div"); h.className = "pick-head near-head"; h.innerHTML = "<span></span>"; h.querySelector("span").textContent = text; return h; }
+/* 어느 곳인지 되묻기(정책서 02, 12-28): 큰 질문 + 고르면 무엇이 나오는지, 주소는 시·도와 시·군·구를 진하게 */
+function eulReul(w) { const c = w.charCodeAt(w.length - 1) - 0xAC00; return c < 0 || c > 11171 ? "" : c % 28 ? "을" : "를"; }   // 한글이 아니면 조사 없이
+function askHead(name, target) {
+  const h = document.createElement("div"); h.className = "ask-head"; h.innerHTML = "<b></b><span></span>";
+  h.querySelector("b").textContent = `어느 ${name}인가요?`; h.querySelector("span").textContent = `고르시면 그 근처 ${target}${eulReul(target)} 찾아 드려요`;
+  return h;
+}
+const SIDO_SHORT = new Set(Object.values(SIDO));
+function askItem(a, onclick) {
+  const el = itemEl("📌", a.name, "", onclick), t = shortAddr(a.address), m = /^([가-힣]+)( [가-힣]+[시군구](?= |$))?/.exec(t), area = m && SIDO_SHORT.has(m[1]) ? m[0] : "";
+  const small = el.querySelector("small"); if (addrRO) addrRO.unobserve(small);   // 폭에 맞춰 주소를 다시 쓰면 강조가 지워지고, 여기서는 시·도를 빼면 안 돼요
+  if (area) { const s = document.createElement("strong"); s.textContent = area; small.replaceChildren(s, t.slice(area.length)); } else small.textContent = t;
+  return el;
+}
 // 기준 장소(center) 주변 1km → 없으면 2km에서 찾을 것을 가까운 순으로
 async function nearList(center, label, target, my) {
   let list = [];
@@ -1952,8 +1971,8 @@ async function nearSearch(nq, my) {
     if (a.name.replace(/\s/g, "").includes(core) && seen.every(s => geoDist(Number(s.x), Number(s.y), Number(a.x), Number(a.y)) > 1500)) seen.push(a);
   });
   if (seen.length > 1) {
-    box.innerHTML = ""; box.appendChild(nearHead(`어느 '${core}'인가요?`));
-    seen.slice(0, 5).forEach(a => box.appendChild(itemEl("📌", a.name, a.address, () => { const m2 = ++suggSeq; nearList(a, a.name, nq.target, m2); })));
+    box.innerHTML = ""; box.appendChild(askHead(core, nq.target));
+    seen.slice(0, 5).forEach(a => box.appendChild(askItem(a, () => { const m2 = ++suggSeq; nearList(a, a.name, nq.target, m2); })));
     box.hidden = false; $("pickCard").hidden = true; return;
   }
   return nearList(top, top.name, nq.target, my);
