@@ -1409,7 +1409,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-29.51";
+const APP_VER = "2026-12-29.52";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1424,14 +1424,15 @@ function track(type, d) {
   } catch (e) {}
 }
 /* 이용 번호(12-24): 앱을 한 번 연 동안만 쓰는 무작위 번호. 이 창에만 두어서 닫으면 사라지고, 사람을 이어 볼 수 없어요.
-   새로고침은 같은 이용, 30분 넘게 떠났다 돌아오면 새 이용(안내 중이면 그대로) */
-const OPEN_GAP = 30 * 60000;
+   새로고침은 같은 이용, 1시간 넘게 떠났다 돌아오면 새 이용(12-29). 안내 중이거나, 휴대폰이 화면을 지웠다가 하던 안내로 돌아오면 시간과 상관없이 같은 이용 */
+const OPEN_GAP = 60 * 60000, TRIP_KEEP = 6 * 3600 * 1000;   // TRIP_KEEP: 하던 안내를 이어 가는 시간(51-restore.js)
+function guideKept() { try { const t = JSON.parse(sessionStorage.getItem("trip") || "null"); return !!t && t.screen === "guide" && Date.now() - t.at <= TRIP_KEEP; } catch (e) { return false; } }
 const openRun = { id: null, at: 0, left: "", once: {}, area: false };
 function keepOpen() { openRun.at = Date.now(); try { sessionStorage.setItem("open", JSON.stringify({ id: openRun.id, at: openRun.at, area: openRun.area })); } catch (e) {} }
 function startOpen(back) {
   if (!API_BASE || SIM) return;
   let o = null; try { o = back ? openRun : JSON.parse(sessionStorage.getItem("open") || "null"); } catch (e) {}
-  if (o && o.id && (Date.now() - o.at < OPEN_GAP || (back && guiding))) { openRun.id = o.id; openRun.area = !!o.area; keepOpen(); return; }
+  if (o && o.id && (Date.now() - o.at < OPEN_GAP || (back ? guiding : guideKept()))) { openRun.id = o.id; openRun.area = !!o.area; keepOpen(); return; }
   Object.assign(openRun, { id: rid(), left: "", once: {}, area: false }); track("app_open");
   if (back) areaAgain();
 }
@@ -1444,7 +1445,7 @@ function countArea(address) {
   openRun.area = true; keepOpen();
   try { fetch(`${API_BASE}/event`, { method: "POST", body: JSON.stringify({ type: "area", sido: w }), headers: { "Content-Type": "text/plain" }, keepalive: true }).catch(() => {}); } catch (e) {}
 }
-// 30분 넘게 떠났다 돌아오면 그사이 옮겨 가셨을 수 있어서 위치를 조용히 다시 봐요(전에 위치를 받은 적이 있을 때만)
+// 1시간 넘게 떠났다 돌아오면 그사이 옮겨 가셨을 수 있어서 위치를 조용히 다시 봐요(전에 위치를 받은 적이 있을 때만)
 function areaAgain() {
   if (!areaKnown) return;
   navigator.geolocation.getCurrentPosition(p => api("/address", { x: p.coords.longitude, y: p.coords.latitude }).then(a => countArea(a.address)).catch(() => {}), () => {}, { timeout: 15000, maximumAge: 30000 });
@@ -4808,7 +4809,7 @@ async function restoreTrip() {
   if (!API_BASE) return;   // 연습 모드는 진짜 안내 기억을 이어받지 않아요
   let t = null;
   try { t = JSON.parse(sessionStorage.getItem("trip") || "null"); } catch (e) {}
-  if (!t || !t.from || !t.to || Date.now() - t.at > 6 * 3600 * 1000) return;
+  if (!t || !t.from || !t.to || Date.now() - t.at > TRIP_KEEP) return;
   origin = t.from.name === "현재 위치" ? HERE : t.from; dest = t.to;
   tripId = t.trip || null; tripDest = placeLabel(dest); tripRouted = !!tripId;
   planMode = t.mode === "transit" ? "transit" : "walk";
