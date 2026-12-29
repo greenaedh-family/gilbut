@@ -52,7 +52,7 @@
 
   /* 정보(실시간 도착·예매) */
   --info: #12804A; --info-soft: #EEF8F1; --info-soft2: #EEF0FF; --info-ring: rgba(18,128,74,.18);
-  --me: #2D7FF9; --me-halo: rgba(45,127,249,.25);   /* 지도 위 내 위치 */
+  --me: #6366F1;   /* 지도 위 내 위치 */
   --map-action: #4F46E5;   /* 지도 위 강조 버튼(보는 방향, 내 위치로 돌아가기) */
   --focus: #4F46E5;        /* 자판으로 고를 때 테두리 */
 
@@ -240,6 +240,9 @@
   .mk.mkpin .ppin { width: 54px; height: 54px; margin-bottom: 11px; }
   .mk.mkpin .ppin > span { font-size: 16px; }
   .mk.mkpin::after { display: none; }
+  .mk.place b { background: var(--surface); color: var(--ink); text-shadow: none; font-size: 19px; padding: 4px 11px; border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+  .mk.place i { border-top-color: var(--ink); }
+  .mk.place.hi i { width: 3px; height: 64px; border: 0; background: var(--ink); }   /* 두 이름표가 가까우면 다음 갈 곳은 막대를 세워 위로 */
   .mk.step.up { margin-bottom: 72px; } .mk.step.up i, .mk.step.up::after { display: none; }   /* 출발 핀과 같은 자리면 핀 바로 위로 */
   .mk.step.down b { transform: translateY(calc(100% + 26px)); } .mk.step.down i, .mk.step.down::after { visibility: hidden; }
   .mk.mkpin b { background: rgba(255,255,255,.94); color: var(--ink); text-shadow: none; font-size: 16px; max-width: 170px; padding: 3px 9px; border-radius: 14px; margin-bottom: 3px; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
@@ -714,7 +717,7 @@
   .compass[data-a]::before, .modal .dir::before { content: ""; width: 62%; height: 62%; background: var(--arrow) center / contain no-repeat; }
   .compass[data-a="left"]::before { transform: rotate(-90deg); } .compass[data-a="right"]::before { transform: rotate(90deg); }
   .bn-mark { background: none; padding: 0; }
-  #guide.plain .bn-mark { display: none; }   /* "지금은 앞으로 쭉 걸으세요"는 방향 줄과 겹쳐요 */
+  .bn-mark:has(#bnMark:empty) { display: none; }   /* 주의할 말이 있을 때만 보여요(12-29) */
   .modal .dir.off { background: var(--banner); box-shadow: 0 14px 30px rgba(40,44,90,.25); }   /* 막 출발한 분은 잘못한 게 아니라서 빨강을 안 써요 */
   .bn-dist { font-size: min(46px, 12.6vw); } .modal .dirtext { word-break: keep-all; text-wrap: balance; }
   .way-arr:not([hidden]) + .way-big { min-height: 2.6em; max-width: 8.8em; margin: 0 auto; }   /* 늘 두 줄 자리: 방향이 맞는 순간 지도가 안 움직이게 */
@@ -793,15 +796,19 @@
   .inapp-x { border: 0; background: none; font-size: 18px; color: var(--inapp-x); padding: 0 4px; cursor: pointer; }
   .inapp-go { margin-top: 10px; width: 100%; border: 0; border-radius: 14px; background: var(--inapp-go); color: var(--on-color); font-size: 18px; font-weight: 700; padding: 12px; cursor: pointer; }
   .inapp-help { margin-top: 10px; font-size: 16px; background: var(--surface); border-radius: 14px; padding: 10px; }
+
 /* 지도 위 내 위치 표시 */
-  /* 지도 위 표시 */
-  .me { position: relative; width: 48px; height: 48px; }   /* 12-15: 34 → 48px(현장 테스트 3차 5번) */
-  .me i { position: absolute; inset: 9px; border-radius: 50%; background: var(--me); border: 5px solid var(--on-color); box-shadow: 0 0 0 6px var(--me-halo); }
-  .me b { position: absolute; left: 50%; top: -19px; margin-left: -14px; border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 24px solid var(--me); }
-  .me.nohead b, .me.guess b { display: none; }
-  .me em { display: none; position: absolute; left: 50%; top: -22px; transform: translateX(-50%); padding: 2px 8px; border-radius: 14px; background: var(--surface); color: var(--ink); font-style: normal; font-size: 16px; font-weight: 800; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  /* 12-29: 파란 점 → 보라 입체 화살표 + 옅은 원(정책서 04 ④-16). 가는 길 선도 보라라 흰 테두리로 떼어 놓아요 */
+  .me { position: relative; width: 92px; height: 92px; pointer-events: none; }
+  .me svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 3px rgba(20,16,70,.4)); }
+  .me .ring { fill: var(--me); fill-opacity: .12; stroke: var(--on-color); stroke-width: 2.5; }
+  .me .edge { fill: var(--on-color); stroke: var(--on-color); stroke-width: 11; stroke-linejoin: round; }
+  .me .dot { display: none; stroke: var(--on-color); stroke-width: 6; }
+  .me.nohead .hd, .me.guess .hd { display: none; }
+  .me.nohead .dot, .me.guess .dot { display: block; }
+  .me em { display: none; position: absolute; left: 50%; top: -14px; transform: translateX(-50%); padding: 2px 8px; border-radius: 14px; background: var(--surface); color: var(--ink); font-style: normal; font-size: 16px; font-weight: 800; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
   .me.guess em { display: block; }
-  .me.guess i { opacity: .55; }   /* 시간으로 짐작한 자리는 연하게 */
+  .me.guess .dot { opacity: .55; }   /* 시간으로 짐작한 자리는 연하게 */
 /* ===== 입체감(시안 E2) =====
    카드는 테두리 대신 그림자 두 겹 + 유리 느낌, 주 버튼은 보라 그러데이션.
    색 값은 tokens.css, 여기는 '모양'만 정해요. 이 파일을 빼면 평평한 디자인으로 돌아가요. */
@@ -960,7 +967,7 @@
   <div class="sec-title" id="recentTitle">최근 간 곳</div>
   <div class="list" id="recentList"></div>
   <div class="intro-links"><button class="linkbtn intro-link" id="tourAgain" type="button">사용법 다시 보기</button><button class="linkbtn intro-link" id="introAgain" type="button">누비길 이야기 다시 보기</button></div>
-  <p class="data-note" id="dataNote">누비길을 더 좋게 만들려고 검색어와 이용 기록(운영체제·대략적인 지역)을 모아요. 정확한 위치와 이름은 모으지 않아요.</p>
+  <p class="data-note" id="dataNote">누비길을 더 좋게 만들려고 검색어와 이용 기록(운영체제, 시·도 이름)을 모아요. 정확한 위치와 이름은 모으지 않아요.</p>
 </section>
 
 <!-- 1-2. 가까운 갈 만한 곳: 공원 · 쉼터 · 경로당/복지관 (기획안 12-15 B) -->
@@ -1287,7 +1294,7 @@ let cur = { from: null, to: null, steps: [], i: 0, bearing: null, path: [], minu
 let pickFor = "to", pickSel = null, pickMoved = false, geoTimer = null;
 let kakaoReady = null;
 const maps = {};                   // pickMap, prevMap, guideMap
-let prevObjs = [], guideObjs = [], meOv = null, meEl = null, stepOv = null, follow = true, routeDrawnFor = null;
+let prevObjs = [], guideObjs = [], meOv = null, meEl = null, placeOvs = [], follow = true, routeDrawnFor = null;
 let wasOff = false, lastAdvance = 0, modalOpen = false;
 let badSince = 0, wasRed = false, lastWarnLog = 0, needFix = false, manualAt = 0;   // 빨간 경고 늦추기·기록, 다른 앱에서 돌아옴, [되돌리기] 누름
 const WARN_MS = 3000, BROWSE_MS = 7000;   // 3초 넘게 틀려야 빨강, 지도 만진 뒤 7초면 내 위치로 (사용자 결정 2026-12-12)
@@ -1316,6 +1323,7 @@ function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch 
 function distText(m) { return m == null ? "" : m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`; }
 /* 주소 보여 주기(12-23): 자르지 않고 두 줄까지. 시·도는 짧게, 두 줄이 넘으면 시·도를 빼고, 그래도 넘으면 그대로 세 줄. */
 const SIDO = { 서울특별시: "서울", 부산광역시: "부산", 대구광역시: "대구", 인천광역시: "인천", 광주광역시: "광주", 대전광역시: "대전", 울산광역시: "울산", 세종특별자치시: "세종", 경기도: "경기", 강원특별자치도: "강원", 강원도: "강원", 충청북도: "충북", 충청남도: "충남", 전북특별자치도: "전북", 전라북도: "전북", 전라남도: "전남", 경상북도: "경북", 경상남도: "경남", 제주특별자치도: "제주" };
+const SIDO_SHORT = new Set(Object.values(SIDO));
 const shortAddr = t => (t || "").replace(/(^|[\s·])([가-힣]+[시도])(?=\s)/g, (all, p, w) => SIDO[w] ? p + SIDO[w] : all);
 const SIDO_CUT = new RegExp("(^|· )(?:" + [...new Set(Object.values(SIDO))].join("|") + ") (?=[가-힣]+[시군구] )");
 const lineCount = el => Math.round(el.clientHeight / (parseFloat(getComputedStyle(el).lineHeight) || 24));
@@ -1401,7 +1409,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-28.48";
+const APP_VER = "2026-12-29.50";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -1418,13 +1426,28 @@ function track(type, d) {
 /* 이용 번호(12-24): 앱을 한 번 연 동안만 쓰는 무작위 번호. 이 창에만 두어서 닫으면 사라지고, 사람을 이어 볼 수 없어요.
    새로고침은 같은 이용, 30분 넘게 떠났다 돌아오면 새 이용(안내 중이면 그대로) */
 const OPEN_GAP = 30 * 60000;
-const openRun = { id: null, at: 0, left: "", once: {} };
-function keepOpen() { openRun.at = Date.now(); try { sessionStorage.setItem("open", JSON.stringify({ id: openRun.id, at: openRun.at })); } catch (e) {} }
+const openRun = { id: null, at: 0, left: "", once: {}, area: false };
+function keepOpen() { openRun.at = Date.now(); try { sessionStorage.setItem("open", JSON.stringify({ id: openRun.id, at: openRun.at, area: openRun.area })); } catch (e) {} }
 function startOpen(back) {
   if (!API_BASE || SIM) return;
   let o = null; try { o = back ? openRun : JSON.parse(sessionStorage.getItem("open") || "null"); } catch (e) {}
-  if (o && o.id && (Date.now() - o.at < OPEN_GAP || (back && guiding))) { openRun.id = o.id; keepOpen(); return; }
-  Object.assign(openRun, { id: rid(), left: "", once: {} }); track("app_open");
+  if (o && o.id && (Date.now() - o.at < OPEN_GAP || (back && guiding))) { openRun.id = o.id; openRun.area = !!o.area; keepOpen(); return; }
+  Object.assign(openRun, { id: rid(), left: "", once: {}, area: false }); track("app_open");
+  if (back) areaAgain();
+}
+/* 앱을 연 곳(12-28, 정책서 00 ⑥): 시·도 이름만, 이용 한 번에 1번. 검색어와 이어지지 않게 이용 번호를 붙이지 않아요 */
+let areaKnown = false;
+function countArea(address) {
+  const w = shortAddr(address).split(" ")[0];
+  if (!API_BASE || SIM || !SIDO_SHORT.has(w)) return;
+  areaKnown = true; if (openRun.area) return;
+  openRun.area = true; keepOpen();
+  try { fetch(`${API_BASE}/event`, { method: "POST", body: JSON.stringify({ type: "area", sido: w }), headers: { "Content-Type": "text/plain" }, keepalive: true }).catch(() => {}); } catch (e) {}
+}
+// 30분 넘게 떠났다 돌아오면 그사이 옮겨 가셨을 수 있어서 위치를 조용히 다시 봐요(전에 위치를 받은 적이 있을 때만)
+function areaAgain() {
+  if (!areaKnown) return;
+  navigator.geolocation.getCurrentPosition(p => api("/address", { x: p.coords.longitude, y: p.coords.latitude }).then(a => countArea(a.address)).catch(() => {}), () => {}, { timeout: 15000, maximumAge: 30000 });
 }
 function trackOnce(k, max, type, d) { const n = openRun.once[k] || 0; if (n >= max) return; openRun.once[k] = n + 1; track(type, d); }   // 이용 한 번에 max번까지
 function screenNow() {   // 지금 보는 화면 이름(장소 이름은 넣지 않아요)
@@ -1619,6 +1642,8 @@ function stepEl(text, x, y) {
   return el;
 }
 function placeStep(el) { if (el && el._from != null) el.classList.toggle("down", Math.cos((el._from + (rotOn ? rotDeg : 0)) * Math.PI / 180) < 0.3); }   // 지도가 돌면 위아래도 바뀌어요
+// 안내 중 장소 이름표: 흰 바탕 + 진한 테두리. 지시는 위 칸에서 하고 여기는 장소 이름만(정책서 04 ④-16)
+const placeEl = (name, hi) => tagEl(name, "place" + (hi ? " hi" : ""));
 function pinEl(which, name) {
   const d = document.createElement("div"); d.className = "mk mkpin " + which;
   if (name) { const b = document.createElement("b"); b.textContent = name; d.append(b); }
@@ -1703,7 +1728,7 @@ async function locateHere() {
   try {
     const pos = await getPosition();
     showLocBox(false);   // 위치는 찾았어요. 아래 주소만 못 받아도 길 찾기는 돼요
-    const a = await api("/address", { x: pos.lng, y: pos.lat });
+    const a = await api("/address", { x: pos.lng, y: pos.lat }); countArea(a.address);
     hereText = a.address || a.name ? `${shortAddr(a.address || a.name)} 근처` : "";
   } catch (e) {
     // 켜는 방법처럼 긴 안내는 첫 화면 작은 글씨엔 짧게, 전체는 알림으로 보여 줘요.
@@ -1923,7 +1948,6 @@ function askHead(name, target) {
   h.querySelector("b").textContent = `어느 ${name}인가요?`; h.querySelector("span").textContent = `고르시면 그 근처 ${target}${eulReul(target)} 찾아 드려요`;
   return h;
 }
-const SIDO_SHORT = new Set(Object.values(SIDO));
 function askItem(a, onclick) {
   const el = itemEl("📌", a.name, "", onclick), t = shortAddr(a.address), m = /^([가-힣]+)( [가-힣]+[시군구](?= |$))?/.exec(t), area = m && SIDO_SHORT.has(m[1]) ? m[0] : "";
   const small = el.querySelector("small"); if (addrRO) addrRO.unobserve(small);   // 폭에 맞춰 주소를 다시 쓰면 강조가 지워지고, 여기서는 시·도를 빼면 안 돼요
@@ -2472,6 +2496,7 @@ async function loadRoute(ri, direct) {
       let data;
       if (!API_BASE) { const s = cur.to; data = { steps: s.steps, totalMinutes: s.minutes, totalMeters: s.meters, startBearing: s.startBearing, path: [] }; }
       else data = await api("/walk", { sx: cur.from.x, sy: cur.from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name, pref: walkPref(), alt: 1 }, true);
+      data = trimWalkRoute(data);   // 길 끝이 역이면 출구까지(35-station-exit.js)
       if (my !== routeSeq) return false;
       if (!data.steps || !data.steps.length) throw new Error("길을 찾지 못했어요.");
       showDetail(); useRoute(data); previewTip();
@@ -2656,15 +2681,19 @@ async function walkLegsRun(r) {
   if (r.walked || !API_BASE) return false;
   const c = cur, legs = straightLegs(r);
   if (!legs.length) { r.walked = true; return false; }
-  const done = await Promise.all(legs.map(async ({ s }) => {
+  const done = await Promise.all(legs.map(async ({ s, k }) => {
     const a = s.path[0], b = s.path[s.path.length - 1];
     try {
-      const d = await walkOne(c, a, b);
+      const sub = q => !!q && isRide(q) && q.mode === "subway";
+      const d = trimInside(await walkOne(c, a, b), { toStation: sub(r.steps[k + 1]), fromStation: sub(r.steps[k - 1]) });   // 역 안에서 걷는 길은 뺌(35-station-exit.js)
       // 꺾는 곳 없는 짧은 길은 카카오가 '도착' 단계 하나만 줘요 → 그 단계를 '앞으로 걷기'로 써요(12-15 모의 테스트에서 찾음)
       let ws = (d.steps || []).filter(w => w.turn !== "arrive");
+      if (!ws.length && d.exit) ws = [{ turn: "straight", meters: Math.round(geoDist(Number(d.path[0][0]), Number(d.path[0][1]), d.exit.x, d.exit.y)), landmark: "길을 따라 가세요", text: "앞으로 걷기", x: d.path[0][0], y: d.path[0][1] }];
       if (!ws.length && (d.steps || []).length) ws = [{ ...d.steps[0], turn: "straight", text: `${d.steps[0].meters}m 앞으로 걷기` }];
       if (!ws.length || !(d.path || []).length) throw new Error("no path");
       const meters = d.totalMeters || ws.reduce((n, w) => n + (w.meters || 0), 0), minutes = d.totalMinutes || Math.max(1, Math.ceil(meters / 67));
+      if (d.exit) ws[ws.length - 1] = { ...ws[ws.length - 1], exit: d.exit, inside: d.inTail };
+      if (d.inHead) ws[0] = { ...ws[0], inside: (ws[0].inside || 0) + d.inHead };
       return ws.map((w, n) => ({ ...w, mode: "walk", path: n ? [] : d.path, ...(n ? { sub: true } : { legText: s.text.replace(/^\d+m/, meters + "m"), legMark: s.landmark, legMin: minutes, legMeters: meters }) }));
     } catch (e) {
       const mark = s.rough ? s.legMark : s.landmark; return [{ ...s, rough: true, legMark: mark, landmark: `${mark} · 정확한 길을 못 불러왔어요. 주변 안내판을 보며 가세요` }];
@@ -2822,24 +2851,26 @@ $("zoomIn").onclick = () => { const m = maps.prevMap; if (m) m.setLevel(Math.max
 $("zoomOut").onclick = () => { const m = maps.prevMap; if (m) m.setLevel(Math.min(12, m.getLevel() + 1)); hideHint(); };
 // 승차 이름표는 지도를 가까이 볼 때만 (멀리 보면 '출발'과 겹쳐요)
 function updRide(m) { const show = m.getLevel() <= 5; (m._ride || []).forEach(o => o.setMap(show ? m : null)); }
-function drawRoute(m) {
+// guide: 안내 중 지도. 걷는 점선을 굵게, [출발] 핀과 '승차' 이름표는 빼요(정책서 04 ④-16)
+function drawRoute(m, guide) {
   const objs = [];
   const WALK = token("--walk", "#7C3AED");   // 걷는 길은 늘 보라 점선, 탈 것은 29-lines.js 색
   const parts = cur.mode === "transit" ? cur.steps.filter(s => s.path && s.path.length > 1).map(s => [s.path, lineColor(s), s.mode === "walk", s.rough]) : [[cur.path, WALK, true]];
-  parts.forEach(([pts, color, dashed, rough]) => {   // rough: 실제 길을 못 받아 직선으로 둔 걷기(흐리게)
+  const legSteps = pts => { if (cur.mode !== "transit") return cur.steps; const i = cur.steps.findIndex(s => s.path === pts); let j = i + 1; while (cur.steps[j] && cur.steps[j].sub) j++; return cur.steps.slice(i, j); };
+  parts.flatMap(([pts, color, dashed, rough]) => dashed ? splitInside(pts, legSteps(pts)).map(([p, dim]) => [p, color, dashed, rough, dim]) : [[pts, color, dashed, rough]]).forEach(([pts, color, dashed, rough, dim]) => {   // rough: 실제 길을 못 받아 직선으로 둔 걷기(흐리게)
     const line = pts.map(p => LL(p[0], p[1]));
-    objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: 12, strokeColor: "#ffffff", strokeOpacity: 1 }));
-    objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: 8, strokeColor: color, strokeOpacity: rough ? 0.45 : 1, strokeStyle: dashed ? "shortdash" : "solid" }));
+    objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: guide && dashed ? 16 : 12, strokeColor: "#ffffff", strokeOpacity: dim ? 0.4 : 1 }));
+    objs.push(new kakao.maps.Polyline({ map: m, path: line, strokeWeight: guide && dashed ? 11 : 8, strokeColor: color, strokeOpacity: dim ? 0.3 : rough ? 0.45 : 1, strokeStyle: dashed ? "shortdash" : "solid" }));
   });
   if (cur.mode === "transit") cur.steps.filter(isRide).forEach((s, k, rs) => { if (k) objs.push(new kakao.maps.CustomOverlay({ map: m, position: LL(s.x, s.y), content: swapEl(rs[k - 1], s), yAnchor: 0, zIndex: 3 })); });
   m._ride = [];
-  if (cur.mode === "transit") cur.steps.filter(isRide).forEach(s => {
+  if (cur.mode === "transit" && !guide) cur.steps.filter(isRide).forEach(s => {
     const o = new kakao.maps.CustomOverlay({ map: m, position: LL(s.x, s.y), content: stepEl(`${ARROWS[s.turn]} ${stName(s, s.board)} 승차`, s.x, s.y), yAnchor: 1, zIndex: 1 });
     objs.push(o); m._ride.push(o);
   });
   if (!m._zoomWired) { m._zoomWired = true; kakao.maps.event.addListener(m, "zoom_changed", () => { updRide(m); if (m === maps.prevMap) hideHint(); }); }
   const s = cur.path[0], e = cur.path[cur.path.length - 1];
-  objs.push(new kakao.maps.CustomOverlay({ map: m, position: LL(s[0], s[1]), content: pinEl("start"), yAnchor: 1, zIndex: 2 }));
+  if (!guide) objs.push(new kakao.maps.CustomOverlay({ map: m, position: LL(s[0], s[1]), content: pinEl("start"), yAnchor: 1, zIndex: 2 }));
   objs.push(new kakao.maps.CustomOverlay({ map: m, position: LL(e[0], e[1]), content: pinEl("end", cur.to.name), yAnchor: 1, zIndex: 2 }));
   return objs;
 }
@@ -3120,6 +3151,58 @@ function paintMarks() {
   drawStepOnMap();
   if (lastPos) liveGuide(); else { const bt = bannerText(s, null, s.meters || 0); if (bt) $("bnMark").textContent = bt.mark; }
 }
+/* ===== 역 안에서 걷는 길 (정책서 04 ④-16, 12-29 사용자와 정함) =====
+   카카오 걷기 길은 출구로 들어간 뒤 역 안에서 걷는 길까지 이어져요. 땅 위 길처럼 그리면 큰길 한가운데로 걸으라는 것처럼 보여요.
+   그래서 역으로 갈 때는 출구에서 끝내고, 역에서 나올 때는 출구에서 시작해요. 지나가는 역 안 길은 흐리게만 그려요. */
+const isInside = s => /역사 내 이동/.test((s && s.landmark) || "");
+const enterNo = s => { const m = /(\d+(?:-\d+)?)번\s*출구로 진입/.exec((s && s.landmark) || ""); return m ? m[1] : ""; };
+function nearIdx(path, s) {   // 이 단계가 시작되는 길 점의 번호
+  let k = 0, best = Infinity;
+  path.forEach((p, i) => { const d = geoDist(Number(p[0]), Number(p[1]), Number(s.x), Number(s.y)); if (d < best - 0.5) { best = d; k = i; } });
+  return best <= 30 ? k : -1;
+}
+const sumM = L => L.reduce((n, s) => n + (s.meters || 0), 0);
+// d: /walk 답 { steps, path }. toStation: 길 끝이 역이에요 / fromStation: 길 시작이 역이에요. 바꿀 것이 없으면 받은 그대로 돌려줘요
+function trimInside(d, { toStation, fromStation }) {
+  let steps = d.steps || [], path = d.path || [], exit = null, inTail = 0, inHead = 0;
+  if (steps.length < 1 || path.length < 2) return d;
+  if (toStation) {
+    let k = steps.length; while (k > 0 && isInside(steps[k - 1])) k--;
+    const s = steps[k], no = enterNo(s), at = s && s.x != null && no ? nearIdx(path, s) : -1;
+    if (at >= 0) {
+      const p = [Number(s.x), Number(s.y)];
+      exit = { no, x: p[0], y: p[1] }; inTail = sumM(steps.slice(k)); steps = steps.slice(0, k); path = [...path.slice(0, at), p];
+      if (path.length < 2) path = [d.path[0], p];   // 출구 바로 앞에서 시작
+    }
+  }
+  if (fromStation && steps.length > 1 && isInside(steps[0]) && !enterNo(steps[0])) {
+    const k = steps.findIndex(s => !isInside(s)), at = k > 0 && steps[k].x != null ? nearIdx(path, steps[k]) : -1;
+    if (at >= 0 && at < path.length - 1) { inHead = sumM(steps.slice(0, k)); path = [[Number(steps[k].x), Number(steps[k].y)], ...path.slice(at + 1)]; steps = steps.slice(k); }
+  }
+  return exit || inHead ? { ...d, steps, path, exit, inTail, inHead } : d;
+}
+// 걸어서만 가는 길의 끝이 역 안이면: 출구에서 끝내고, 마지막 할 일은 "5번 출구로 들어가기"
+function trimWalkRoute(d) {
+  const t = trimInside(d, { toStation: true });
+  if (!t.exit) return d;
+  const { no, x, y } = t.exit, end = { turn: "arrive", meters: 0, text: "도착", landmark: `${no}번 출구 근처예요`, x, y, enter: no, inside: t.inTail };
+  if (!t.steps.length) t.steps = [{ turn: "straight", meters: Math.round(geoDist(Number(t.path[0][0]), Number(t.path[0][1]), x, y)), text: "앞으로 걷기", landmark: "길을 따라 가세요", x: t.path[0][0], y: t.path[0][1] }];
+  return { ...t, steps: [...t.steps, end] };
+}
+// 지나가는 역 안 길: 선을 [점들, 흐리게] 조각으로 나눠요
+function splitInside(path, steps) {
+  const L = (steps || []).filter(s => s.x != null && !isRide(s)), out = [];
+  if (!L.some(isInside) || path.length < 3) return [[path, false]];
+  let from = 0, dim = false;
+  L.forEach(s => {
+    if (isInside(s) === dim) return;
+    const at = nearIdx(path, s); if (at < from) return;
+    if (at > from) out.push([path.slice(from, at + 1), dim]);
+    from = at; dim = !dim;
+  });
+  if (from < path.length - 1) out.push([path.slice(from), dim]);
+  return out;
+}
 /* ===== 4. 안내 중 ===== */
 function startGuide(restored) {
   const re = !restored && keep, off = re && re.off;   // 경로 재탐색으로 새 길을 골랐어요
@@ -3170,7 +3253,8 @@ function paintLocOff() {
 }
 $("bnLocHow").onclick = openLocHelp;
 function stepTarget() {
-  const nxt = cur.steps[cur.i + 1];
+  const nxt = cur.steps[cur.i + 1], ex = (cur.steps[cur.i] || {}).exit;
+  if (ex) return [ex.x, ex.y];   // 역으로 갈 때는 역 한가운데가 아니라 출구까지
   if (nxt && nxt.x != null) return [Number(nxt.x), Number(nxt.y)];
   return cur.path.length ? cur.path[cur.path.length - 1] : null;
 }
@@ -3181,7 +3265,6 @@ function drawStep() {
   $("bnMark").textContent = bt ? bt.mark : s.landmark + (s.note ? ` · ⚠ ${s.note}` : "");
   $("bnDist").textContent = bt ? bt.dist : s.turn === "arrive" ? "도착 근처" : (s.meters >= 10 ? distText(s.meters) : "");
   if (isRide(s)) waitText(s);
-  $("guide").classList.remove("plain");
   $("compass").textContent = (bt && bt.icon) || ARROWS[s.turn] || "↑"; clearRot($("compass"));
   $("banner").className = "banner" + (isRide(s) ? " ride" : "");
   ride = null; paintStops();
@@ -3195,11 +3278,11 @@ function drawStep() {
 // 카카오의 걷기 시간은 517m를 2분이라고 하기도 해서 안 써요(12-17 현장 테스트 2차).
 function drawRemain(dNow) {
   const speed = cur.mode !== "transit" && cur.minutes && cur.meters ? cur.meters / cur.minutes : 67; // m/분
-  const stepMin = s => isRide(s) && s.minutes != null ? s.minutes : (s.meters || 0) / speed;
+  const stepMin = s => isRide(s) && s.minutes != null ? s.minutes : ((s.meters || 0) + (s.inside || 0)) / speed;   // inside: 역 안에서 걷는 거리
   const s = cur.steps[cur.i];
   let m = 0, t = 0;
-  for (let k = cur.i + 1; k < cur.steps.length; k++) { m += cur.steps[k].meters || 0; t += stepMin(cur.steps[k]); }
-  m += dNow != null ? dNow : (s.meters || 0);
+  for (let k = cur.i + 1; k < cur.steps.length; k++) { m += (cur.steps[k].meters || 0) + (cur.steps[k].inside || 0); t += stepMin(cur.steps[k]); }
+  m += (dNow != null ? dNow : (s.meters || 0)) + (s.inside || 0);
   t += stepMin(s) * (dNow != null && s.meters ? Math.min(1, dNow / s.meters) : 1);
   const min = Math.max(1, Math.round(t));
   $("remMain").innerHTML = `남은 ${minText(min)}<i> · </i><span>${distText(m)}</span>`;   // 좁은 휴대폰에서는 두 줄로 나눠요
@@ -3368,30 +3451,55 @@ async function drawGuideMap() {
   if (!m) { $("guideNote").hidden = false; return; }
   if (!m._wired) { m._wired = true; kakao.maps.event.addListener(m, "dragstart", () => { follow = false; }); }
   if (rotOn) { m.setDraggable(false); if (m.setZoomable) m.setZoomable(false); sizeRotBox(); applyRot(); }
-  if (routeDrawnFor !== cur.path) { guideObjs.forEach(o => o.setMap(null)); guideObjs = drawRoute(m); routeDrawnFor = cur.path; }
+  if (routeDrawnFor !== cur.path) { guideObjs.forEach(o => o.setMap(null)); guideObjs = drawRoute(m, true); routeDrawnFor = cur.path; }
   m.setLevel(2);
   drawStepOnMap(); drawMe();
+}
+/* 지도 위 장소 이름표 2개까지: ① 지금 할 일이 있는 곳 ② 그다음 찾아갈 곳(출구·역·정류장). 25m 안으로 가까우면 ①만.
+   도착지는 [도착] 핀에 이름이 있어서 또 붙이지 않아요. */
+const PLACE_NEAR_M = 25, PLACE_HI_M = 65;
+let tagHere = false;
+function drawPlaces() {
+  const m = maps.guideMap; if (!m) return;
+  placeOvs.forEach(o => o.setMap(null));
+  placeOvs = placeTags().map(p => new kakao.maps.CustomOverlay({ map: m, position: LL(p.x, p.y), content: placeEl(p.name, p.hi), yAnchor: 1, zIndex: 6 }));
+}
+function placeTags() {
+  const s = cur.steps[cur.i], n = cur.steps[cur.i + 1], at = (o, name) => name && o.x != null ? { name, x: Number(o.x), y: Number(o.y) } : null;
+  if (!s) return [];
+  if (isRide(s)) { const b = cur.steps[cur.i - 1], ex = b && b.exit; return [rideOn && rideOn.i === cur.i || busOn && busOn.i === cur.i ? null : ex ? at(ex, ex.no + "번 출구") : at(s, stName(s, s.board))].filter(Boolean); }
+  const spot = q => enterNo(q) ? at(q, enterNo(q) + "번 출구") : turnOf(q) === "cross" ? at(q, { under: "지하보도", over: "육교", crosswalk: "횡단보도" }[q.way]) : /left|right/.test(turnOf(q)) ? at(q, markOf(q.landmark).replace(/^(\S+역)\s.*?(\d+(?:-\d+)?번)\s*출구$/, "$1 $2 출구")) : null;
+  const first = tagHere ? spot(s) : n && !isRide(n) && !s.exit ? spot(n) : null;
+  let goal = null;
+  for (let k = cur.i; k < cur.steps.length; k++) {
+    const q = cur.steps[k];
+    if (q.exit) { goal = at(q.exit, q.exit.no + "번 출구"); break; }
+    if (isRide(q)) { goal = at(q, stName(q, q.board)); break; }
+    if (q.enter) { goal = at(q, q.enter + "번 출구"); break; }
+  }
+  const gap = first && goal ? geoDist(first.x, first.y, goal.x, goal.y) : Infinity;
+  if (gap < PLACE_NEAR_M) goal = null; else if (gap < PLACE_HI_M) goal.hi = true;   // 겹치지 않게 다음 곳을 한 칸 위로
+  return [first, goal].filter(Boolean);
 }
 function drawStepOnMap() {
   const m = maps.guideMap;
   if (!m || !$("guide").classList.contains("on") || !cur.path.length) return;
   const t = stepTarget(); if (!t) return;
-  if (stepOv) stepOv.setMap(null);
-  stepOv = null;
-  const s = cur.steps[cur.i], tag = isRide(s) ? (ARROWS[s.turn] || "↑") + " " + s.landmark : stepTagText();
-  if (tag) { const el = stepEl(tag, t[0], t[1]); stepOv = new kakao.maps.CustomOverlay({ map: m, position: LL(t[0], t[1]), content: el, yAnchor: 1, zIndex: 3 }); stepOv._el = el; }
+  drawPlaces();
   if (!follow) {
     const b = new kakao.maps.LatLngBounds(); b.extend(LL(t[0], t[1]));
     const me = mePos(); if (me) b.extend(LL(me.lng, me.lat));
     m.setBounds(b, 60, 40, 60, 40); if (m.getLevel() < 2) m.setLevel(2);
   }
 }
+// 내 위치: 보라 입체 화살표(방향을 알 때) / 둥근 단추(모를 때) + 옅은 원. 모양은 map-marks.css
+const ME_PIN = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="meL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8F88FF"/><stop offset="1" stop-color="#5B4DF0"/></linearGradient><linearGradient id="meD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3D2ECC"/><stop offset="1" stop-color="#21157F"/></linearGradient><radialGradient id="meB" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#8F88FF"/><stop offset=".5" stop-color="#5B4DF0"/><stop offset="1" stop-color="#21157F"/></radialGradient></defs><circle class="ring" cx="50" cy="50" r="48"/><g class="hd"><path class="edge" d="M50 20L76 75L50 63L24 75Z"/><path d="M50 20V63L24 75Z" fill="url(#meL)"/><path d="M50 20L76 75L50 63Z" fill="url(#meD)"/></g><circle class="dot" cx="50" cy="50" r="19" fill="url(#meB)"/></svg>`;
 function drawMe() {
   const m = maps.guideMap, me = mePos();
   if (!m || !me) return;
   const pos = LL(me.lng, me.lat);
   if (!meOv) {
-    meEl = document.createElement("div"); meEl.className = "me nohead"; meEl.innerHTML = "<b></b><i></i><em>짐작</em>";
+    meEl = document.createElement("div"); meEl.className = "me nohead"; meEl.innerHTML = ME_PIN + "<em>짐작</em>";
     meOv = new kakao.maps.CustomOverlay({ map: m, position: pos, content: meEl, zIndex: 5 });
   } else { meOv.setPosition(pos); meOv.setMap(m); }
   meEl.classList.toggle("guess", !!me.guess);
@@ -3420,7 +3528,7 @@ function applyRot() {
     let d = (-heading - rotDeg) % 360; if (d > 180) d -= 360; if (d < -180) d += 360;   // 359°→1° 처럼 넘어갈 때 한 바퀴 돌지 않게
     if (Math.abs(d) >= 2) rotDeg += d;
   } else if (!rotOn) rotDeg = 0;
-  wrap.style.setProperty("--rot", rotDeg + "deg"); if (stepOv) placeStep(stepOv._el);
+  wrap.style.setProperty("--rot", rotDeg + "deg");
   $("rotBtn").querySelector("span").style.transform = `rotate(${rotOn ? rotDeg : 0}deg)`;
 }
 async function setMapRot(on, quiet) {
@@ -3546,59 +3654,43 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && gu
    카카오 단계는 '돌고 나서 ○m 걷기'예요. 그래서 큰 글은 이 단계가 아니라 '이 단계 끝에서 할 일'이에요.
    - 큰 글: "24m 앞 / 오른쪽으로 돌기" — 거리는 하나만(남은 거리, 걸으면 줄어요)
    - 꺾는 곳 15m 앞에서 미리 다음 단계로 넘어와요: 6m 넘게 남았으면 "12m 앞", 그 안이면 "지금 / 오른쪽으로 돌기"
-   - 작은 칸: 지금 하고 있는 일. 꺾기 30m 전에 가게가 있으면 "곧 GS25 앞에서 왼쪽으로 돌아요" */
-const SOON_M = 30, TURNED_M = 3;
+   - 작은 칸: 계단·차 조심처럼 주의할 때만(12-29). 가게·건물 이름은 지도 이름표에 */
+const TURNED_M = 3;
 function markOf(landmark) { const m = /^(.+?)\s*앞에서\s/.exec(landmark || ""); return m ? m[1].trim() : ""; }
 const crossHow = s => ({ under: "지하보도로", over: "육교로", crosswalk: "횡단보도" }[s.way] || "길");
+const enterText = no => `${no}번 출구로 들어가기`;
 // 이 단계가 시작되는 곳에서 할 일. 마지막(도착) 단계도 10m 넘게 남기고 꺾으면 꺾기부터 알려 줘요.
 function turnOf(s) {
   if (s.turn !== "arrive" || !(s.meters >= 10)) return s.turn;
   const g = s.landmark || "";
   return /좌회전|왼쪽/.test(g) ? "left" : /우회전|오른쪽/.test(g) ? "right" : "arrive";
 }
-const doText = s => ({ left: "왼쪽으로 돌기", right: "오른쪽으로 돌기", cross: crossHow(s) + " 건너기", straight: "앞으로 계속 걷기" }[turnOf(s)] || "앞으로 계속 걷기");
-const arriveText = () => "도착 · " + (cur.to ? cur.to.name : "");
-function soonText(n) {
-  const mk = markOf(n.landmark), what = { left: "왼쪽으로 돌아요", right: "오른쪽으로 돌아요", cross: n.way === "crosswalk" ? "횡단보도를 건너요" : "길을 건너요" }[turnOf(n)];
-  return mk && what ? `곧 ${mk} 앞에서 ${what}` : "";
-}
-function nowText(s, walked) {
-  const way = { under: "지하보도로", over: "육교로", crosswalk: "횡단보도를" }[s.way] || "길을";
-  if (s.turn === "cross" && (walked == null || walked <= Math.min(s.meters || 0, 60))) return `지금은 ${way} 건너세요`;
-  const g = s.landmark || "", m = /\(([^()]*[로길])\)/.exec(g) || /([^\s]+[로길])[를을] 따라/.exec(g), road = m && m[1];
-  return road ? `지금은 ${road}${/길$/.test(road) ? "을" : "를"} 따라 걸으세요` : "지금은 앞으로 쭉 걸으세요";
-}
+const doText = s => enterNo(s) ? enterText(enterNo(s)) : ({ left: "왼쪽으로 돌기", right: "오른쪽으로 돌기", cross: crossHow(s) + " 건너기", straight: "앞으로 계속 걷기" }[turnOf(s)] || "앞으로 계속 걷기");
+const arriveText = n => n && n.enter ? enterText(n.enter) : "도착 · " + (cur.to ? cur.to.name : "");
 // walked: 이 단계 시작점에서 걸어온 거리(꺾는 곳 전이면 0보다 작아요, 모르면 null), remain: 이 단계 끝까지 남은 거리
 function bannerText(s, walked, remain) {
   if (!s || isRide(s) || s.rough) return null;   // 버스·지하철과, 길을 못 불러온 걷기는 예전 글 그대로
-  const note = s.note ? ` · ⚠ ${s.note}` : "", mk = markOf(s.landmark), turn = turnOf(s);
+  const now = s.note ? `⚠ ${s.note}` : "", turn = turnOf(s);   // 작은 글은 주의할 때만. 가게 이름은 지도 이름표와 소리로(정책서 04 ④-16)
   if (walked != null && cur.i > 0 && walked < TURNED_M && /left|right|cross/.test(turn))
-    return { dist: walked < -6 ? distText(-walked) + " 앞" : "지금", act: doText(s), icon: ARROWS[turn], mark: (mk ? `${mk} 앞이에요` : turn === "cross" ? "차가 오는지 꼭 살펴보세요" : `돌고 나서 ${distText(s.meters || remain)} 걸어요`) + note };
+    return { dist: walked < -6 ? distText(-walked) + " 앞" : "지금", act: doText(s), icon: ARROWS[turn], mark: [turn === "cross" && !enterNo(s) ? "차가 오는지 꼭 살펴보세요" : "", now].filter(Boolean).join(" · ") };
   const n = cur.steps[cur.i + 1], nt = n && !isRide(n) ? turnOf(n) : "";
-  const now = nowText(s, walked) + note;
   if (!n || nt === "arrive") {   // 이 길 끝이 도착
     const r = remain + (n ? n.meters || 0 : 0);
-    return { dist: r < 10 ? "거의 다 왔어요" : distText(r) + " 앞", act: arriveText(), icon: ARROWS.arrive, mark: now };
+    return { dist: r < 10 ? "거의 다 왔어요" : distText(r) + " 앞", act: arriveText(n), icon: n && n.enter ? "↑" : ARROWS.arrive, mark: now };
   }
   const dist = remain < 5 ? "곧" : distText(remain) + " 앞";
+  if (s.exit) return { dist, act: enterText(s.exit.no), icon: "↑", mark: now };
+  if (n.exit && nt === "straight" && (n.meters || 0) <= 15) return { dist: distText(remain + (n.meters || 0)) + " 앞", act: enterText(n.exit.no), icon: "↑", mark: now };   // 짧게 걸으면 바로 출구
   if (isRide(n)) return { dist, act: `${stName(n, n.board)}에서 타기`, icon: ARROWS[n.turn], mark: now };
-  return { dist, act: doText(n), icon: ARROWS[nt], mark: (remain <= SOON_M && soonText(n) || nowText(s, walked)) + note };
+  return { dist, act: doText(n), icon: ARROWS[nt], mark: now };
 }
 // 소리 안내(단계가 바뀔 때): "우리은행 앞에서 왼쪽으로 돌아 300m 걷기. 그다음 횡단보도 건너기."
 function speakText(s) {
   const note = s.note ? ` ${s.note}.` : "";
   if (isRide(s) || s.rough || s.turn === "arrive") return `${s.text}. ${s.landmark}.${note}`;
   const n = cur.steps[cur.i + 1], mk = markOf(s.landmark);
-  const next = !n ? "" : isRide(n) ? `${stName(n, n.board)}에서 타기` : turnOf(n) === "arrive" ? "도착" : doText(n);
+  const next = !n ? "" : s.exit ? enterText(s.exit.no) : isRide(n) ? `${stName(n, n.board)}에서 타기` : n.enter ? enterText(n.enter) : turnOf(n) === "arrive" ? "도착" : doText(n);
   return `${mk ? mk + " 앞에서 " : ""}${s.text}.${next ? ` 그다음 ${next}.` : ""}${note}`;
-}
-// 지도 위 노란 이름표는 이번 단계가 '끝나는 곳'에 있어요 → 그곳에서 할 일(다음 단계)을 보여 줘요.
-function stepTagText() {
-  const n = cur.steps[cur.i + 1];
-  if (!n || turnOf(n) === "arrive") return "";   // 도착은 골드 [도착] 핀이 있어서 이름표를 또 붙이지 않아요
-  if (isRide(n)) return `${ARROWS[n.turn]} ${stName(n, n.board)} 승차`;
-  const mk = markOf(n.landmark), what = { left: "왼쪽으로", right: "오른쪽으로", cross: "건너기", straight: "앞으로" }[turnOf(n)] || "앞으로";
-  return `${ARROWS[turnOf(n)] || "↑"} ${mk ? mk + " 앞에서 " : ""}${what}`;
 }
 function distToPath(x, y) {
   const kx = Math.cos(y * Math.PI / 180) * 111320, ky = 110540;
@@ -3636,11 +3728,13 @@ function pathIndex() {
     const pr = s.x != null && P.length > 1 ? projectOn(Number(s.x), Number(s.y), from, P.length - 1, cum, 3) : null;
     stepAt.push(pr ? pr.along : null); if (pr) from = pr.seg;
   });
-  return pathIdx = { path: P, steps: cur.steps, cum, stepAt, total: cum[cum.length - 1] };
+  // 출구가 있는 단계는 출구에서 끝나요(그다음 선은 역 안이라 거리에 안 넣어요)
+  const endAt = cur.steps.map((s, k) => { if (!s.exit || P.length < 2) return null; const pr = projectOn(s.exit.x, s.exit.y, Math.max(1, cum.findIndex(c => c >= (stepAt[k] || 0))), P.length - 1, cum, 3); return pr ? pr.along : null; });
+  return pathIdx = { path: P, steps: cur.steps, cum, stepAt, endAt, total: cum[cum.length - 1] };
 }
 function whereOnPath() {
   if (!lastPos || cur.path.length < 2) return null;
-  const ix = pathIndex(), a0 = ix.stepAt[cur.i] ?? 0, nx = ix.stepAt[cur.i + 1] ?? ix.total;
+  const ix = pathIndex(), a0 = ix.stepAt[cur.i] ?? 0, nx = ix.endAt[cur.i] ?? ix.stepAt[cur.i + 1] ?? ix.total;
   let i0 = 1, i1 = cur.path.length - 1;
   while (i0 < i1 && ix.cum[i0] < a0 - 50) i0++;          // 지금 단계 조금 앞부터
   while (i1 > i0 && ix.cum[i1 - 1] > nx + 400) i1--;      // 다음 지점 400m 뒤까지만 봐요(길이 되돌아오는 곳 헷갈리지 않게)
@@ -3712,7 +3806,7 @@ function liveGuide() {
   if (!modalOpen && good && Date.now() - lastAdvance > 4000) {
     const last = cur.i === cur.steps.length - 1;
     // 다음 단계로 넘어가는 거리: 걷기 15m, 정류장 도착 25m, 내릴 정류장 60m, 도착 20m
-    const near = last ? 20 : isRide(s) ? 60 : isRide(cur.steps[cur.i + 1]) ? 25 : 15;
+    const near = last ? 20 : isRide(s) ? 60 : isRide(cur.steps[cur.i + 1]) && !s.exit ? 25 : 15;   // 출구는 눈앞(15m)까지
     if (d < near) { if (navigator.vibrate) navigator.vibrate(150); goStep(cur.i + 1); return; }
     if (subwayOut(s, d)) {   // 남은 길이 없으면(목적지가 역) 승강장으로 되돌려 보내지 않고 바로 도착
       const n = cur.steps[cur.i + 1];
@@ -3730,11 +3824,12 @@ function liveGuide() {
   const bt = bannerText(s, onPath ? w.along - (pathIndex().stepAt[cur.i] ?? 0) : null, dWay);
   // 큰 글이 말하는 바로 그 모퉁이면 '돌아요', 길이 휜 것뿐이면 '굽어요'(큰 글은 왼쪽인데 작은 글은 오른쪽으로 돌라고 해서 헷갈렸어요. 현장 테스트 5차)
   const turnHere = onPath && cur.i > 0 && w.along - (pathIndex().stepAt[cur.i] ?? 0) < TURNED_M ? turnOf(s) : "";
+  const here = onPath && cur.i > 0 && w.along - (pathIndex().stepAt[cur.i] ?? 0) < TURNED_M && /left|right|cross/.test(turnOf(s));
+  if (here !== tagHere) { tagHere = here; drawPlaces(); }   // 큰 글이 아직 이 모퉁이를 말하는 동안은 이름표도 그대로
   const put = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
   if (veryBlur) { /* 남은 거리도 못 믿어서 그대로 둬요 */ }
   else if (bt) { put("bnDist", bt.dist); put("bnAct", bt.act); put("bnMark", bt.mark); }
   else put("bnDist", distText(dWay));
-  paintPlain();
   if (!veryBlur) drawRemain(dWay);
   const end = cur.path[cur.path.length - 1];
   if (!veryBlur) arriveNotice(onPath ? Math.max(0, pathIndex().total - w.along) : end ? geoDist(lastPos.lng, lastPos.lat, Number(end[0]), Number(end[1])) : null);
@@ -3787,7 +3882,7 @@ function liveGuide() {
   } else if (moveOk && !aimOk) clearRot(c);   // 걷는 방향을 믿을 때: 화살표는 위(그대로 가세요)
   else setRot(c, rel);
   bn.className = "banner" + (red ? " off" : ok ? " ok" : "");
-  live.textContent = offShown ? "⚠ 길에서 벗어났어요. 화살표 쪽으로 가세요" : atEnd && !aimOk ? "거의 다 왔어요. 주변을 살펴보세요" : aimOk ? "✔ 방향이 맞아요" : ok ? !bend || bt && bt.dist === "지금" ? "✔ 방향이 맞아요" : `✔ 방향이 맞아요 · 곧 ${bend === "right" ? "오른쪽" : "왼쪽"}으로 ${turnHere === bend ? "돌아요" : "굽어요"}` : !red ? "화살표 쪽으로 가 보세요" : "⚠ 반대로 가고 있어요. 화살표 쪽으로 가세요";   // 왼쪽·오른쪽이라고 하면 큰 글(다음에 돌 곳)과 엇갈려요(12-24)
+  live.textContent = offShown ? "⚠ 길에서 벗어났어요. 화살표 쪽으로 가세요" : atEnd && !aimOk ? "거의 다 왔어요. 주변을 살펴보세요" : aimOk ? "✔ 방향이 맞아요" : ok ? !bend || bt && bt.dist === "지금" || here && turnOf(s) === "cross" ? "✔ 방향이 맞아요" : `✔ 방향이 맞아요 · 곧 ${bend === "right" ? "오른쪽" : "왼쪽"}으로 ${turnHere === bend ? "돌아요" : "굽어요"}` : !red ? "화살표 쪽으로 가 보세요" : "⚠ 반대로 가고 있어요. 화살표 쪽으로 가세요";   // 왼쪽·오른쪽이라고 하면 큰 글(다음에 돌 곳)과 엇갈려요(12-24)
 }
 
 /* 출발 방향 모달 */
@@ -3829,11 +3924,6 @@ let cmpShaky = false;
 /* 화살표 글자(↑ ← →)를 둥근 그림으로(12-25). 글자가 바뀔 때마다 어느 쪽인지 적어 두면 모양은 guide.css가 그려요 */
 function markArrow() { const c = $("compass"), a = { "↑": "up", "←": "left", "→": "right" }[c.textContent]; if (a) c.dataset.a = a; else delete c.dataset.a; }
 new MutationObserver(markArrow).observe($("compass"), { childList: true, characterData: true, subtree: true }); markArrow();
-// 방향 줄이 있으면 "지금은 앞으로 쭉 걸으세요"는 숨겨요
-function paintPlain() {
-  const g = $("guide"), on = $("bnMark").textContent === "지금은 앞으로 쭉 걸으세요" && heading != null && !cmpShaky && !(posAcc > BLUR_M);
-  if (g.classList.contains("plain") !== on) { g.classList.toggle("plain", on); setTimeout(relayoutGuide, 0); }
-}
 function onOrient(e) {
   let h = null; const er = e.webkitCompassAccuracy;
   if (typeof er === "number") cmpShaky = er < 0 || er > (cmpShaky ? 35 : 45);
@@ -3956,7 +4046,7 @@ $("askNo").onclick = async () => {
   const was = cur, from = { name: "현재 위치", x: lastPos.lng, y: lastPos.lat };
   toast("길을 다시 찾고 있어요.");
   try {
-    const d = await api("/walk", { sx: from.x, sy: from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name, pref: walkPref() });
+    const d = trimWalkRoute(await api("/walk", { sx: from.x, sy: from.y, ex: cur.to.x, ey: cur.to.y, name: cur.to.name, pref: walkPref() }));
     if (!guiding || cur !== was) return;
     if (!(d.steps || []).length || !(d.path || []).length) throw new Error();
     cur = { ...cur, from, mode: "walk", routes: null, ri: 0, steps: d.steps, path: d.path, i: 0, bearing: d.startBearing ?? null, minutes: d.totalMinutes, meters: d.totalMeters };
@@ -4332,7 +4422,7 @@ function nextSubway() {   // 걷는 중이고 다음에 탈 것이 지하철이�
   return j > cur.i && cur.steps[j].mode === "subway" ? j : -1;
 }
 function canEnter(j) {   // 역 150m 안까지 왔다가 위치를 잃었으면 역에 들어간 거예요. 지하철끼리 갈아탈 때는 걷기 안내를 남겨 둬요
-  const s = cur.steps[j], before = cur.steps.slice(0, cur.i).filter(isRide).pop();
+  const s = (cur.steps[j - 1] || {}).exit || cur.steps[j], before = cur.steps.slice(0, cur.i).filter(isRide).pop();
   return !modalOpen && !needFix && !(before && before.mode === "subway") && Date.now() - manualAt > 30000
     && sure && sure.real && geoDist(sure.lng, sure.lat, Number(s.x), Number(s.y)) <= ENTER_M;
 }
