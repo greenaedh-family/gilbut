@@ -1409,7 +1409,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-29.50";
+const APP_VER = "2026-12-29.51";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -2685,7 +2685,8 @@ async function walkLegsRun(r) {
     const a = s.path[0], b = s.path[s.path.length - 1];
     try {
       const sub = q => !!q && isRide(q) && q.mode === "subway";
-      const d = trimInside(await walkOne(c, a, b), { toStation: sub(r.steps[k + 1]), fromStation: sub(r.steps[k - 1]) });   // 역 안에서 걷는 길은 뺌(35-station-exit.js)
+      const got = await walkOne(c, a, b), out = sub(r.steps[k - 1]) && !sub(r.steps[k + 1]) ? leaveNo(got.steps) : "";   // 지하철끼리 갈아타면 안 나가요
+      const d = trimInside(got, { toStation: sub(r.steps[k + 1]), fromStation: sub(r.steps[k - 1]) });   // 역 안에서 걷는 길은 뺌(35-station-exit.js)
       // 꺾는 곳 없는 짧은 길은 카카오가 '도착' 단계 하나만 줘요 → 그 단계를 '앞으로 걷기'로 써요(12-15 모의 테스트에서 찾음)
       let ws = (d.steps || []).filter(w => w.turn !== "arrive");
       if (!ws.length && d.exit) ws = [{ turn: "straight", meters: Math.round(geoDist(Number(d.path[0][0]), Number(d.path[0][1]), d.exit.x, d.exit.y)), landmark: "길을 따라 가세요", text: "앞으로 걷기", x: d.path[0][0], y: d.path[0][1] }];
@@ -2693,6 +2694,7 @@ async function walkLegsRun(r) {
       if (!ws.length || !(d.path || []).length) throw new Error("no path");
       const meters = d.totalMeters || ws.reduce((n, w) => n + (w.meters || 0), 0), minutes = d.totalMinutes || Math.max(1, Math.ceil(meters / 67));
       if (d.exit) ws[ws.length - 1] = { ...ws[ws.length - 1], exit: d.exit, inside: d.inTail };
+      if (out) ws[0] = { ...ws[0], out };
       if (d.inHead) ws[0] = { ...ws[0], inside: (ws[0].inside || 0) + d.inHead };
       return ws.map((w, n) => ({ ...w, mode: "walk", path: n ? [] : d.path, ...(n ? { sub: true } : { legText: s.text.replace(/^\d+m/, meters + "m"), legMark: s.landmark, legMin: minutes, legMeters: meters }) }));
     } catch (e) {
@@ -3156,6 +3158,16 @@ function paintMarks() {
    그래서 역으로 갈 때는 출구에서 끝내고, 역에서 나올 때는 출구에서 시작해요. 지나가는 역 안 길은 흐리게만 그려요. */
 const isInside = s => /역사 내 이동/.test((s && s.landmark) || "");
 const enterNo = s => { const m = /(\d+(?:-\d+)?)번\s*출구로 진입/.exec((s && s.landmark) || ""); return m ? m[1] : ""; };
+// 내려서 나갈 출구 번호: 처음 역 안 길("3번 출구까지 역사 내 이동")이나 바로 다음 "3번 출구 진출"에서. 모르면 ""
+function leaveNo(steps) {
+  for (const s of steps || []) {
+    if (enterNo(s)) return "";
+    const m = /(\d+(?:-\d+)?)번\s*출구(?:까지|\s*진출)/.exec((s && s.landmark) || ""); if (m) return m[1];
+    if (!isInside(s)) return "";
+  }
+  return "";
+}
+const leaveText = no => no ? `${no}번 출구로 나가세요` : "역 밖으로 나가세요";
 function nearIdx(path, s) {   // 이 단계가 시작되는 길 점의 번호
   let k = 0, best = Infinity;
   path.forEach((p, i) => { const d = geoDist(Number(p[0]), Number(p[1]), Number(s.x), Number(s.y)); if (d < best - 0.5) { best = d; k = i; } });
@@ -3430,7 +3442,7 @@ function goStep(n) {
   if (isRide(cur.steps[n])) way = null; else if (on && isRide(was)) startWay(was, pressedOff);
   drawWay();
   drawStep(); saveTrip("guide");
-  if (way && way.st === "exit") sayWay("역 밖으로 나가세요. 밖에 나오시면 아래 버튼을 눌러 주세요"); else if (soundOn()) speak();
+  if (way && way.st === "exit") sayWay(wayText()[0] + ". 밖에 나오시면 아래 버튼을 눌러 주세요"); else if (soundOn()) speak();
 }
 // ◀ ▶는 위치가 없는 연습 모드(#demo)에서만 보여요. 진짜 안내에서는 없앴어요(12-17 사용자 결정)
 $("prevStep").hidden = $("nextStep").hidden = !!API_BASE;
@@ -4322,7 +4334,7 @@ function drawStops(s, names, x) {
       b.textContent = stName(s, name); li.append(document.createElement("i"), b);
       if (end) {
         const e = document.createElement("em"); e.textContent = "내려요"; li.append(e);
-        const m = walkAfter(); if (m >= 10) { const d = document.createElement("small"); d.textContent = `🚶 내려서 ${distText(m)} 걷기`; li.append(d); }
+        const m = walkAfter(); if (m >= 10) { const d = document.createElement("small"); const no = (cur.steps[cur.i + 1] || {}).out; d.append("🚶 "); if (no) { const o = document.createElement("b"); o.textContent = `${no}번 출구`; d.append(o, `로 나가서 ${distText(m)} 걷기`); } else d.append(`내려서 ${distText(m)} 걷기`); li.append(d); }
       }
       list.append(li);
     });
@@ -4832,7 +4844,7 @@ function endWay() {
 }
 function setWay(st) { way.st = st; way.at = Date.now(); saveTrip("guide"); }
 const wayText = () => !way || way.st === "wait" ? null
-  : way.st === "exit" ? ["역 밖으로 나가세요", askKind === "way" ? "밖에 나오시면 아래 버튼을 눌러 주세요" : ""]
+  : way.st === "exit" ? [leaveText((cur.steps[cur.i] || {}).out), askKind === "way" ? "밖에 나오시면 아래 버튼을 눌러 주세요" : ""]
   : way.st === "find" ? Date.now() - way.at > WAY_BLUR_MS ? ["아직 위치가 흐려요", "건물에서 조금 떨어져서 기다려 주세요"] : ["위치를 찾고 있어요", "잠시 서서 기다려 주세요"]
   : [way.ok ? "✔ 이쪽으로 걸어가세요" : way.right ? "오른쪽으로 천천히 돌아 주세요" : "왼쪽으로 천천히 돌아 주세요", ""];
 function drawWay() {
