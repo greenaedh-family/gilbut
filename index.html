@@ -95,10 +95,10 @@
   .btn-main:disabled { background: var(--disabled); }
   .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 8px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 18px; font-weight: 700; color: var(--sub); }
   /* 접기·펼치기 화살표: 글자 화살표는 휴대폰마다 크기·높이가 달라서 직접 그려요(글자는 읽지 않게 숨김, 12-24) */
-  .chev { display: inline-block; flex: none; box-sizing: border-box; width: 11px; height: 11px; margin: 0 2px 0 8px; border: solid currentColor; border-width: 0 3px 3px 0; border-radius: 1px; font-size: 0; line-height: 0; vertical-align: middle; transform: translateY(-3px) rotate(45deg); }
+  .chev { display: inline-block; flex: none; box-sizing: border-box; width: 14px; height: 14px; margin: 0 3px 0 10px; border: solid currentColor; border-width: 0 3.5px 3.5px 0; border-radius: 1px; font-size: 0; line-height: 0; vertical-align: middle; transform: translateY(-4px) rotate(45deg); }
   .chev.up { transform: translateY(3px) rotate(-135deg); }
   .chip.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-strong); }
-  .iconbtn { width: 48px; height: 48px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; }
+  .iconbtn { width: 48px; height: 48px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; } #prevBack, #pickBack, #nearBack { font-size: 28px; }
   .sheet { background: var(--surface); border-radius: 20px 20px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.08); padding: 18px 18px 0; }
   .msg { color: var(--danger); font-size: 18px; min-height: 1.2em; }
   .msg.note { color: var(--primary-strong); }   /* 오류가 아닌 알려 드리는 글 */
@@ -441,7 +441,7 @@
   .strip.many .lchip { height: 25px; padding: 0 3px; font-size: 14px; letter-spacing: -0.9px; border-radius: 6px; } .strip.many small { font-size: 16px; letter-spacing: -0.8px; }
   /* 아주 작은 휴대폰 */
   @media (max-width: 345px) {
-    .prev-head { gap: 8px; }
+    .prev-head { gap: 8px; } #walkPref { padding: 6px 8px; } #walkPref .chev { margin-left: 6px; }
     .choose { padding-left: 10px; padding-right: 10px; } .rbig, .rbig.best { padding-left: 10px; padding-right: 10px; }
     .strip { gap: 4px; --w: 50px; } .strip.mid { --w: 38px; } .strip.many { --w: 26px; gap: 2px; } .strip.many > span b, .strip.many small { font-size: 14px; } .strip.mid .lchip { font-size: 15px; padding: 0 4px; letter-spacing: -0.8px; } .strip.many .lchip { font-size: 12px; padding: 0 2px; }
   }
@@ -495,6 +495,7 @@
   .fare { padding: 4px 4px 16px; font-size: 18px; color: var(--sub); } .fare:empty { display: none; }
   .sum-sub { font-size: 18px; color: var(--sub); margin-top: 2px; }
   .sum .other { margin-left: auto; min-height: 48px; padding: 6px 12px; font-size: 16px; }
+  .foldb { flex: none; align-self: center; min-width: 104px; height: 48px; padding: 0 14px; border-radius: 14px; background: var(--primary-soft); color: var(--primary-strong); font-size: 18px; font-weight: 800; white-space: nowrap; } .foldb[hidden] { display: none; }
   .arr { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800; color: var(--primary-strong); margin-top: 2px; }
   .arr[hidden] { display: none; }
   .arr-t { flex: 0 1 auto; word-break: keep-all; text-wrap: balance; }
@@ -1066,7 +1067,7 @@
       <div class="zoom" id="zoomBox" hidden><button id="zoomIn" type="button" aria-label="지도 크게">＋</button><button id="zoomOut" type="button" aria-label="지도 작게">－</button></div>
     </div>
     <div class="sum-area">
-      <div class="sum"><div class="sum-t"><b id="pvTime">-</b><small id="pvEta"></small></div><button class="chip other" id="pvOther" type="button" hidden>‹ 다른 경로</button><button class="chip other" id="walkPref" type="button" aria-haspopup="dialog" hidden></button></div>
+      <div class="sum"><div class="sum-t"><b id="pvTime">-</b><small id="pvEta"></small></div><button class="foldb" id="pvFold" type="button" aria-expanded="true" aria-controls="pvSteps" hidden></button><button class="chip other" id="walkPref" type="button" aria-haspopup="dialog" hidden></button></div>
       <div class="sum-sub" id="pvDist"></div>
       <div class="hint" id="pvHint" hidden></div>
       <div class="stair" id="pvStair" hidden><span class="st-ic" aria-hidden="true">⚠</span><div><b id="pvStairT"></b><small id="pvStairS"></small></div><button id="pvStairGo" type="button" hidden>바꾸기</button></div>
@@ -1409,7 +1410,7 @@ async function api(path, params, wait) {
   }
 }
 /* 이용 기록 보내기(기획서 19장). 정확한 좌표·카카오가 준 장소 이름은 보내지 않아요. 실패해도 앱은 그대로. */
-const APP_VER = "2026-12-29.52";
+const APP_VER = "2026-12-30.53";
 let lastEmptyQ = "", guiding = false, guideAt = 0;
 // 나들이 번호: 한 번의 나들이(검색 → 길찾기 → 출발 → 도착)를 묶는 무작위 번호. 사람을 알아보는 번호가 아니에요.
 //   도착지가 바뀌면 새 번호, 도착하거나 안내를 끝내면 번호를 버려요.
@@ -2536,7 +2537,6 @@ function useRoute(data) {
   const extra = walk ? [distText(data.totalMeters), data.crossings != null ? (data.crossings ? `길 건너기 ${data.crossings}번` : "길 안 건너요") : ""] : [];
   $("pvDist").textContent = extra.filter(Boolean).join(" · ");
   $("pvFare").textContent = data.fare ? `요금 ${data.fare.toLocaleString()}원` : "";   // 목록 맨 아래: 위에 두면 타는 순서 두 칸이 다 안 보여요(P22)
-  $("pvOther").hidden = !(cur.mode === "transit" && cur.routes && cur.routes.length > 1);
   $("pvDetail").classList.toggle("legs", !walk);
   foldSteps(walk);
   if (walk) showWalkPref(data);
@@ -2555,14 +2555,16 @@ function useRoute(data) {
   drawPreviewMap();
   askMarks(cur.steps);
 }
+// 대중교통은 펴 두고 [접기]로 지도를 크게 봐요(12-30, 정책서 03 ④-3c).
 // 걷는 단계 목록은 접어 두고 [길 자세히 보기]로 펴요(2026-12-16). 접으면 지도가 커져요.
 function foldSteps(on) {
   $("pvDetail").classList.toggle("fold", on);
   $("pvMore").hidden = cur.mode === "transit";
   chevText($("pvMore"), on ? "길 자세히 보기 ▾" : "접기 ▴");
   $("pvMore").setAttribute("aria-expanded", String(!on));
+  $("pvFold").hidden = cur.mode !== "transit"; chevText($("pvFold"), on ? "펼치기 ⌃" : "접기 ⌄"); $("pvFold").setAttribute("aria-expanded", String(!on));
 }
-$("pvMore").onclick = () => { foldSteps(!$("pvDetail").classList.contains("fold")); $("pvSteps").parentElement.scrollTop = 0; drawPreviewMap(); };
+$("pvFold").onclick = $("pvMore").onclick = () => { foldSteps(!$("pvDetail").classList.contains("fold")); $("pvSteps").parentElement.scrollTop = 0; drawPreviewMap(); };
 // 대중교통을 구간으로: 걷기 → 타기 → 갈아타러 걷기 → 타기 → 걷기. 꺾는 곳마다의 단계(sub)는 그 걷기 구간에 합쳐요.
 function legsOf(r) {
   const legs = [];
@@ -2708,7 +2710,6 @@ async function walkLegsRun(r) {
   r.steps = out; r.walked = !done.some(d => d[0].rough);   // 못 받은 길은 눌렀을 때 다시 받아 봐요
   return true;
 }
-$("pvOther").onclick = () => showChoose();
 
 /* ===== 지역 간 이동 (예: 대전 → 서울) =====
    카카오 대중교통 길찾기는 도시 안 버스·지하철만 줘요. 그래서 먼 곳은 3단계로 나눠 안내해요.
@@ -2829,6 +2830,8 @@ $("planAsk").onclick = e => { if (e.target === $("planAsk")) closePlanAsk(); };
 $("planDel").onclick = () => { closePlanAsk(); try { localStorage.removeItem("plan"); } catch (e) {} renderPlan(); };
 $("tabWalk").onclick = () => { if (planMode === "walk") return; planMode = "walk"; save("mode", planMode); loadRoute(0); };
 $("tabTransit").onclick = () => { if (planMode === "transit") return; planMode = "transit"; save("mode", planMode); loadRoute(0); };
+// 대중교통 미리보기에서 목록이 펴져 있어 지도가 작은 때(정책서 03 ④-3c)
+const smallMap = () => cur.mode === "transit" && !$("pvDetail").classList.contains("fold");
 async function drawPreviewMap() {
   if (!cur.path.length) { $("prevNote").textContent = API_BASE ? "이 길은 지도로 볼 수 없어요." : "연습 모드에서는 지도가 없어요."; $("prevNote").hidden = false; return; }
   const m = await ensureMap("prevMap", "prevNote", { x: cur.path[0][0], y: cur.path[0][1] });
@@ -2837,7 +2840,8 @@ async function drawPreviewMap() {
   prevObjs = drawRoute(m);
   const b = new kakao.maps.LatLngBounds();
   cur.path.forEach(p => b.extend(LL(p[0], p[1])));
-  m.setBounds(b, 84, 40, 36, 40);   // 위쪽은 이름표, 아래쪽은 갈아타기 표시 자리
+  if (smallMap()) m.setBounds(b, 60, 24, 12, 24);   // 작은 지도: 이름표가 없으니 여백을 줄여 길을 크게
+  else m.setBounds(b, 84, 40, 36, 40);   // 위쪽은 이름표, 아래쪽은 갈아타기 표시 자리
   updRide(m);
   $("zoomBox").hidden = false;
   if (!hintDone) { $("mapHint").hidden = false; $("mapHint").classList.remove("gone"); }
@@ -2874,7 +2878,7 @@ function drawRoute(m, guide) {
   if (!m._zoomWired) { m._zoomWired = true; kakao.maps.event.addListener(m, "zoom_changed", () => { updRide(m); if (m === maps.prevMap) hideHint(); }); }
   const s = cur.path[0], e = cur.path[cur.path.length - 1];
   if (!guide) objs.push(new kakao.maps.CustomOverlay({ map: m, position: LL(s[0], s[1]), content: pinEl("start"), yAnchor: 1, zIndex: 2 }));
-  objs.push(new kakao.maps.CustomOverlay({ map: m, position: LL(e[0], e[1]), content: pinEl("end", cur.to.name), yAnchor: 1, zIndex: 2 }));
+  objs.push(new kakao.maps.CustomOverlay({ map: m, position: LL(e[0], e[1]), content: pinEl("end", !guide && smallMap() ? "" : cur.to.name), yAnchor: 1, zIndex: 2 }));
   return objs;
 }
 $("prevBack").onclick = () => {
